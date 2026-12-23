@@ -1,6 +1,6 @@
 .DS_Store
 *.zip
 *.pdf
-!TransferIQ-Example.pdf
+!Vela-Example.pdf
 .env*
 node_modules/

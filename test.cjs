@@ -7,8 +7,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const program = fs.readFileSync(path.join(__dirname,'rules.js'),'utf8')
-const { schools, audit, date, cap, minimum, answer } =
-  vm.runInNewContext(program+'\n;({schools,audit,date,cap,minimum,answer})',{}, {filename:'rules.js'})
+const { schools, audit, date, cap, minimum, answer, cutoff } =
+  vm.runInNewContext(program+'\n;({schools,audit,date,cap,minimum,answer,cutoff})',{}, {filename:'rules.js'})
 let checks=0
 const [u,v,w] = schools
 const d = Object.freeze({recent:'Yes',attended:'Yes',first:'No',fallCredits:24,months:12,uva:24,att:60,standing:'Yes',degree:'No',returnable:'Yes',track:'Business',term:'Fall',terms:4,load:15,total:120,two:60})
@@ -71,18 +71,18 @@ for (const [school,courses] of [[u,['writing','micro','intro']],[v,['calc','econ
     }
   }
 }
-eq(schools.length,3,'Three universities')
+eq(schools.length,10,'Ten universities')
 match(date,/^\d{4}-\d\d-\d\d$/,'ISO verification date')
 for (const [i,school] of schools.entries()) {
-  const host = ['virginia.edu','vt.edu','wm.edu'][i]
+  const host = ['virginia.edu','vt.edu','wm.edu','gmu.edu','jmu.edu','vcu.edu','odu.edu','umd.edu','rutgers.edu','psu.edu'][i]
   for (const [label,url] of school.sources) {
     const hostname = new URL('https://'+url).hostname
     eq(hostname===host || hostname.endsWith('.'+host),true,school.name+' official domain for '+label)
   }
   eq(audit(school,{}).status,'warn',school.name+' blank profile needs verification')
   eq(audit(school,{...d,term:null}).status,'warn',school.name+' missing term')
-  match(audit(school,d).r.flat().join(' '),/March 1\b/,school.name+' fall application deadline')
-  match(audit(school,{...d,term:'Spring'}).r.flat().join(' '),/October 1\b/,school.name+' spring application deadline')
+  if(i<3)match(audit(school,d).r.flat().join(' '),/March 1\b/,school.name+' fall application deadline')
+  if(i<3)match(audit(school,{...d,term:'Spring'}).r.flat().join(' '),/October 1\b/,school.name+' spring application deadline')
   eq(/NaN|undefined|Infinity/.test(JSON.stringify(audit(school,{}))),false,school.name+' no leaked placeholders')
 }
 
@@ -106,4 +106,32 @@ match(v.grad({...d,two:60.01})[1][1],/0\.01 excess/,'Exact two-year overage')
 eq(w.business(d).some(row=>row[0]==='warn'),true,'Mason follow-up remains explicit')
 match(w.business(d).flat().join(' '),/39 total credits/,'Mason credit target')
 
+for(const i of [3,5,6]){
+  for(const n of [null,23.99,24,25]){
+    const result=schools[i].rules({...d,earned:n})
+    eq(result[i===5?2:1][0],n>=24?'ok':'warn','Transcript cutoff '+i+' '+n)
+  }
+}
+for(const gpa of [2.99,3,3.01])eq(schools[4].business({...d,gpa})[0][0],gpa<3?'bad':'ok','Direct COB 300 '+gpa)
+eq(schools[4].grad({...d,terms:1})[0][0],'bad','JMU regular terms')
+eq(schools[5].grad({...d,terms:2})[0][0],'ok','VCU minimum residence')
+eq(new Set(schools.map(s=>s.id)).size,10,'Unique shortlist identifiers')
+for(const [i,school] of schools.entries()){
+ const f=cutoff(school,{term:'Fall',year:'2027'}),sp=cutoff(school,{term:'Spring',year:'2027'})
+ eq(f.iso,i===9?null:'2027-'+['03-01','03-01','03-01','03-01','03-01','03-15','08-01','06-01','02-01'][i],'Fall dates')
+ eq(sp.iso,i===9?null:'2026-'+['10-01','10-01','10-01','10-01','10-15','11-01','11-01','11-15','10-01'][i],'Prior-year spring date')
+ eq(cutoff(school,{term:'Fall',year:'2028'}).provisional,true,'Later cycles')
+}
+const [maryland,rutgers,penn]=schools.slice(7)
+for(const n of [11,12,29,30]){
+ eq(maryland.rules({...d,umdCredits:n})[0][0],n<12?'bad':'ok','Maryland completed cutoff')
+ eq(rutgers.rules({...d,ruCredits:n})[0][0],n<12?'bad':'ok','Rutgers graded cutoff')
+ eq(maryland.rules({...d,umdCredits:n}).some(x=>x[1].includes('transcript')),n<30,'UMD transcript')
+}
+for(const n of [3,4])eq(penn.rules({...d,psuTerms:n})[2][0],n===3?'bad':'ok','University Park terms')
+eq(penn.rules({...d,att:17})[0][0],'bad','Penn State attempted credits')
+eq(penn.grad({...d,terms:2,load:18})[0][0],'ok','Penn State residence volume')
+eq(rutgers.business({...d,term:'Spring'})[0][0],'bad','Fall only business')
+eq(maryland.business({...d,gpa:2.99})[0][0],'bad','Smith GPA floor')
+eq(maryland.business({...d,smithCredits:45})[1][0],'ok','Smith credits')
 console.log(checks+' policy checks passed (boundaries, unknowns, program separation and official sources).')

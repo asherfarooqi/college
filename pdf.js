@@ -74,7 +74,7 @@ function makePDF(model) {
   function page(label,heading){
     p={ops:[],links:[],images:[]};pages.push(p);topic=heading;
     rect(0,0,612,56,navy);rect(42,18,4,20,'0.38 0.86 0.73')
-    text('TransferIQ',54,34,16,2,white)
+    text('Vela',54,34,16,2,white)
     text(label,198,33,9,2,white)
     text('Prepared '+model.date,454,33,9,1,white)
     y=69
@@ -146,6 +146,7 @@ function makePDF(model) {
     para(model.notes,42,528,10.5,navy)
   }
   y+=12
+  if(schools.length>7)page('ADVISING SUMMARY','Planning details')
   const profile=model.profile||[]
   const pairs=[]
   for(let i=0;i<profile.length;i+=2){
@@ -158,8 +159,19 @@ function makePDF(model) {
     pair.forEach((lines,j)=>lines.forEach((s,k)=>text(s,50+j*264,y+12.5+12*k,9.5)))
     y+=h
   })
+  if(schools.length>7 && model.dates?.length){
+    y+=15
+    heading('Application dates',model.dates.length*22+46)
+    for(const event of model.dates){
+      space(22)
+      text(event.name,50,y+12,10,2,navy)
+      text(event.iso?(event.provisional?'Projected · ':'')+event.iso:'Confirm priority date',225,y+12,10,1,teal)
+      y+=21
+    }
+    para('Check the linked school pages before filing. Maryland dates show regular deadlines. Penn State uses rolling review.',42,528,10)
+  }
   schools.forEach((school,i)=>{
-    page('SCHOOL REVIEW    /    '+String(i+1).padStart(2,'0'),school.name)
+    page('SCHOOL REVIEW    /    '+String(i+1).padStart(2,'0'),school.campus||school.name)
     para(model.subtitle,42,528,10);y+=14
     const links=(school.links||[]).filter(l=>/^https:\/\//i.test(l.url))
     const groups=school.sections.map(g=>({...g,data:rowsOf(g)}))
