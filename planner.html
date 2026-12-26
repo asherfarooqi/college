@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transfer planner · Vela</title>
+<meta name="description" content="Build a transfer plan and compare how long each school would take you to finish.">
+<meta property="og:title" content="Transfer planner · Vela">
+<meta property="og:description" content="Build a transfer plan and compare how long each school would take you to finish.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#102f35">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23102f35'/%3E%3Cpath d='M6 11.5 16 7l10 4.500-10 4.500Z M8 16.500l8 4 8-4M8 21l8 4 8-4' fill='none' stroke='%23b6e2ce' stroke-width='2.200'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=12">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="index.html"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="#b6e2ce" stroke-width="3" aria-hidden="true"><path d="M3 10 16 4 29 10 16 16Z M6 16l10 5 10-5M6 22l10 5 10-5"/></svg><span>Vela</span></a>
+    <nav aria-label="Main">
+      <a href="schools.html">Schools</a>
+      <a href="about.html" class="wide-only">About</a>
+      <a href="dashboard.html">My plans</a>
+      <a class="new" href="planner.html?new">New plan</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap planner">
+  <div class="toolbar">
+    <label class="name"><span>Plan name</span><input id="code" maxlength="32" placeholder="Untitled plan" autocomplete="off" spellcheck="false" aria-describedby="codeHint"></label>
+    <p class="fine" id="status"></p>
+    <p class="actions"><button type="button" id="save">Save plan</button></p>
+    <p class="fine" id="codeHint">Use a code, not a student’s name.</p>
+  </div>
+  <p id="notice" class="notice" role="status" hidden></p>
+  <p id="error" class="notice error" role="alert" hidden></p>
+  <div class="tabs" role="tablist" aria-label="Plan sections">
+    <button type="button" role="tab" id="tab-details" aria-controls="details" data-page="details">Your details</button>
+    <button type="button" role="tab" id="tab-results" aria-controls="results" data-page="results">Results</button>
+    <button type="button" role="tab" id="tab-todo" aria-controls="todo" data-page="todo">To-do <span id="badge" class="count" hidden></span></button>
+    <button type="button" role="tab" id="tab-report" aria-controls="report" data-page="report">Report</button>
+  </div>
+  <section id="details" role="tabpanel" aria-labelledby="tab-details" hidden>
+    <form id="f" autocomplete="off" novalidate>
+      <ol id="stepNav" class="step-nav"></ol>
+      <div id="steps"></div>
+    </form>
+  </section>
+  <section id="results" role="tabpanel" aria-labelledby="tab-results" hidden></section>
+  <section id="todo" role="tabpanel" aria-labelledby="tab-todo" hidden></section>
+  <section id="report" role="tabpanel" aria-labelledby="tab-report" hidden>
+    <div class="report-grid">
+      <div>
+        <h2>Family report</h2>
+        <p>A PDF with your timeline, next steps, every check and its official sources.</p>
+        <label>Practice name<input id="brand" maxlength="40" placeholder="Optional"></label>
+        <label>Next meeting<input id="followup" type="date"></label>
+        <label>Notes for the family<textarea id="notes" rows="3" maxlength="240" placeholder="Decisions and next steps"></textarea></label>
+        <label>Private notes<textarea id="private" rows="3" maxlength="500" aria-describedby="privateHint"></textarea></label>
+        <p class="fine" id="privateHint">Saved with your plan. Never in the report.</p>
+        <p class="actions"><button type="button" id="pdf" class="primary">Download PDF</button></p>
+        <p class="fine" id="downloadNote" role="status"></p>
+      </div>
+      <div id="preview" class="paper" tabindex="0" role="region" aria-label="Report preview"></div>
+    </div>
+  </section>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>Vela is independent of the universities it covers. Schools decide admission, credit and graduation. Confirm every requirement with them.</p>
+    <nav aria-label="Footer"><a href="schools.html">Schools</a><a href="about.html">About</a><a href="about.html#privacy">Privacy</a><a href="dashboard.html">My plans</a></nav>
+  </div>
+</footer>
+<script src="rules.js?v=12"></script>
+<script src="pdf.js?v=12"></script>
+<script src="profiles.js?v=12"></script>
+<script src="ui.js?v=12"></script>
+<script src="app.js?v=12"></script>
+</body>
+</html>

@@ -1,6 +1,72 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>My workspace · Vela</title><link rel=stylesheet href="style.css?v=11"><header><div class="bar line"><a class=logo href="index.html"><strong><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#b6e2ce" stroke-width="3"><path d="M3 10 16 4 29 10 16 16Z M6 16l10 5 10-5M6 22l10 5 10-5"/></svg>Vela</strong></a><nav><a href="schools.html">Schools</a><a href="about.html">About us</a><a href="dashboard.html">My workspace</a></nav></div></header><main class=site><div class="line dash"><div><small class=eyebrow>LOCAL WORKSPACE</small><h1 id=welcome>My cases</h1></div><nav><button id=manage>Manage profiles</button><a class=primary href="TransferIQ.html?new">＋ New plan</a></nav></div>
-<p>Profiles organize cases on this browser. They do not lock access or sync across devices.</p>
-<div class="three metrics" id=metrics></div>
-<section class=box><div class=line><h2>Saved plans</h2><input type=search id=find placeholder="Search code or program" aria-label="Search cases"></div><div id=cases></div></section><div class=callout><div><h3>Preparing for a meeting?</h3><p>Review the example or check official policies before starting a case.</p></div><nav><a href="TransferIQ.html">Example case →</a><a href="schools.html">School policies →</a></nav></div>
-<dialog id=profiles><div class=line><h2>Local profiles</h2><button id=exit>Close</button></div><p>Anyone with this browser can switch profiles. Use a label, not personal student information.</p><div id=choices></div>
-<form id=create><h3>Create a profile</h3><label>Profile label<input id=nickname maxlength=32 required placeholder="e.g. Advising practice"></label><label>Role<select id=role><option>Counselor</option><option>Student</option></select></label><label>Default practice name on reports<input id=practice maxlength=40 placeholder="Optional"></label><p id=feedback role=alert></p><button class=primary>Create profile</button></form></dialog><footer class="line bottom"><span>Vela · Independent college transfer planning</span><nav><a href="index.html">Home</a><a href="schools.html">School policies</a><a href="about.html#privacy">Privacy</a><a href="dashboard.html">Workspace</a></nav></footer></main><script src="rules.js?v=11"></script><script src="profiles.js?v=11"></script><script src="site.js?v=11"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My plans · Vela</title>
+<meta name="description" content="Transfer plans saved in this browser.">
+<meta property="og:title" content="My plans · Vela">
+<meta property="og:description" content="Transfer plans saved in this browser.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#102f35">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23102f35'/%3E%3Cpath d='M6 11.5 16 7l10 4.500-10 4.500Z M8 16.500l8 4 8-4M8 21l8 4 8-4' fill='none' stroke='%23b6e2ce' stroke-width='2.200'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=12">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="index.html"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="#b6e2ce" stroke-width="3" aria-hidden="true"><path d="M3 10 16 4 29 10 16 16Z M6 16l10 5 10-5M6 22l10 5 10-5"/></svg><span>Vela</span></a>
+    <nav aria-label="Main">
+      <a href="schools.html">Schools</a>
+      <a href="about.html" class="wide-only">About</a>
+      <a href="dashboard.html" aria-current="page">My plans</a>
+      <a class="new" href="planner.html?new">New plan</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <div class="line dash">
+    <div><h1 id="welcome">My plans</h1><p class="fine" id="where"></p></div>
+    <p class="actions"><button type="button" id="manage">Switch workspace</button><a class="btn primary" href="planner.html?new">New plan</a></p>
+  </div>
+  <p id="message" class="notice" role="status" hidden></p>
+  <div id="empty" class="empty" hidden>
+    <h2>No plans yet</h2>
+    <p>Start one with whatever you know now. You can save it here and come back to it.</p>
+    <p class="actions"><a class="btn primary" href="planner.html?new">Start a transfer plan</a><a href="planner.html">Explore an example</a></p>
+  </div>
+  <section id="saved" class="box" hidden>
+    <div class="line"><h2>Saved plans</h2><input type="search" id="find" placeholder="Search plans" aria-label="Search plans"></div>
+    <div id="cases"></div>
+  </section>
+  <section class="backup">
+    <div><h2>Backup</h2><p>Plans live only in this browser. Download a copy to keep them safe or move them to another computer. Backups include private notes.</p></div>
+    <p class="actions"><button type="button" id="export">Download backup</button><button type="button" id="import">Restore from backup</button><input type="file" id="file" accept=".json,application/json" hidden></p>
+  </section>
+  <dialog id="profiles" aria-labelledby="profilesTitle">
+    <div class="line"><h2 id="profilesTitle">Workspaces</h2><button type="button" id="exit">Close</button></div>
+    <p>Workspaces keep plans apart on this browser. They aren’t accounts, so anyone here can switch between them.</p>
+    <div id="choices"></div>
+    <form id="create">
+      <h3>Add a workspace</h3>
+      <label>Name<input id="nickname" maxlength="32" required placeholder="Advising practice"></label>
+      <label>I’m using it as a<select id="role"><option>Counselor</option><option>Student</option></select></label>
+      <label id="practiceRow">Practice name for reports<input id="practice" maxlength="40" placeholder="Optional"></label>
+      <p id="feedback" class="error-text" role="alert"></p>
+      <button class="primary">Add workspace</button>
+    </form>
+  </dialog>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>Vela is independent of the universities it covers. Schools decide admission, credit and graduation. Confirm every requirement with them.</p>
+    <nav aria-label="Footer"><a href="schools.html">Schools</a><a href="about.html">About</a><a href="about.html#privacy">Privacy</a><a href="dashboard.html">My plans</a></nav>
+  </div>
+</footer>
+<script src="rules.js?v=12"></script>
+<script src="profiles.js?v=12"></script>
+<script src="ui.js?v=12"></script>
+<script src="site.js?v=12"></script>
+</body>
+</html>

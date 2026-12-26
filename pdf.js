@@ -82,7 +82,8 @@ function makePDF(model) {
       for (const line of wrap(brand,465,10)){text(line,42,y+9,10,2,teal);y+=13}
       y+=2
     }
-    for(const line of wrap(heading,460,26)){text(line,42,y+21,26,3);y+=30}
+    const big=wrap(heading,440,26).length>1?21:26
+    for(const line of wrap(heading,big===26?460:528,big)){text(line,42,y+21,big,3);y+=big+4}
   }
   function space(h){if(y+h>731)page('CONTINUED',topic)}
   function heading(s,h=25){
@@ -92,12 +93,13 @@ function makePDF(model) {
     for(const line of wrap(s,w,size)){space(size+4);text(line,x,y+size,size,1,color);y+=size+4}
   }
   const schools=model.schools||[]
-  page('COUNSELOR SUMMARY',model.title||'Transfer strategy audit')
+  page('PLAN SUMMARY',model.headline||model.title||'Transfer plan')
+  topic='Transfer plan'
   para(model.subtitle,42,528,10)
   y+=12
   if(schools.length){
     rect(42,y,528,24,navy)
-    ;['University','Entry','Program','Graduation'].forEach((label,i)=>text(label,[52,207,327,447][i],y+16,10,2,white))
+    ;['School','Getting in','Program','Finishing','Earliest finish'].forEach((label,i)=>text(label,[52,176,264,352,440][i],y+16,10,2,white))
     y+=24
     schools.forEach((s,i)=>{
       space(28)
@@ -106,14 +108,16 @@ function makePDF(model) {
       s.sections.slice(0,3).forEach((g,j)=>{
         const rows=rowsOf(g)
         const count=k=>rows.filter(([v])=>v===k).length
-        const k=['bad','warn','ok'].find(count)||''
-        const tag=k==='bad'?count(k)+' gap'+(count(k)>1?'s':'')+(count('warn')?' / '+count('warn')+' to verify':''):k==='warn'?count(k)+' to verify':k==='ok'?'Met':'Not assessed'
-        badge(k,200+j*120,y+6,97,tag)
+        const k=g.state===''?'':['bad','warn','ok'].find(count)||''
+        const tag=k==='bad'?count(k)+' gap'+(count(k)>1?'s':''):k==='warn'?count(k)+' to verify':k==='ok'?'Met':'Not checked'
+        badge(k,170+j*88,y+6,78,tag)
       })
+      text(s.partial?'Credits needed':s.finish||'Unknown',440,y+13,10.5,2)
+      if(s.late!=null&&!(s.partial&&s.late<=0))text(s.late>0?s.late+' more than planned':s.late?-s.late+' to spare':'Fits the plan',440,y+24,8.5,1,s.late>0?statuses.bad[1]:teal)
       y+=28
     })
     y+=4
-    para('A gap means the current plan falls short. Verify means the school or student needs to confirm a detail.',42,528,9.5)
+    para('A gap conflicts with a published requirement or the timeline. Verify means someone needs to confirm a detail. Earliest finish is a best case that assumes every credit counts.',42,528,9.5)
     y+=10
   }
   const actions=model.actions||[]
@@ -126,7 +130,7 @@ function makePDF(model) {
     const k=row?.[0]||(/deadline has passed/i.test(a)?'bad':'')
     let item=a.replace(/ — confirm\.$/,' — request confirmation.')
     const short=a.match(/^(.+?) · (\d+(?:\.\d+)?) \/ (\d+(?:\.\d+)?) semesters (.+?) \((\d+) short\)\.$/)
-    if(short)item=short[1]+' · Plan for '+short[3]+' semesters '+short[4]+'. Your target is '+short[2]+'.'
+    if(short)item=short[1]+' · Plan '+short[3]+' semesters '+short[4]+'. The current plan has '+short[2]+'.'
     else if(a.endsWith('McIntire admits transfers in fall only.'))item='UVA · Choose a fall entry term for McIntire or discuss a different program.'
     else if(a.endsWith('No prior bachelor’s degree — not met.'))item=a.split(' · ')[0]+' · Ask admissions about second-degree options before applying.'
     else if(a.endsWith('Beyond the first college semester at application — not met.'))item='UVA · Discuss a later entry term. Spring applicants must be beyond their first semester.'
@@ -140,9 +144,9 @@ function makePDF(model) {
     badge(k,42,y,51,k?'':'Plan')
     para(item,104,455,10.5,navy);y+=7
   }
-  if(model.remaining)para('Showing four priorities. The counselor checklist includes '+model.remaining+' additional items.',42,528,9.5)
+  if(model.remaining)para('These are the first four. The full to-do list has '+model.remaining+' more.',42,528,9.5)
   if(clean(model.notes)){
-    y+=6;heading('Counselor notes',wrap(model.notes,528,10.5).length*14.5)
+    y+=6;heading('Notes',wrap(model.notes,528,10.5).length*14.5)
     para(model.notes,42,528,10.5,navy)
   }
   y+=12
@@ -172,7 +176,7 @@ function makePDF(model) {
   }
   schools.forEach((school,i)=>{
     page('SCHOOL REVIEW    /    '+String(i+1).padStart(2,'0'),school.campus||school.name)
-    para(model.subtitle,42,528,10);y+=14
+    para(model.subtitle,42,528,10);if(school.why){y+=6;para((school.partial?'':school.finish+': ')+school.why,42,528,11.5,navy)}y+=12
     const links=(school.links||[]).filter(l=>/^https:\/\//i.test(l.url))
     const groups=school.sections.map(g=>({...g,data:rowsOf(g)}))
     const height=(size,pad)=>groups.reduce((sum,g)=>sum+33+g.data.reduce((n,[,s])=>n+Math.max(16,wrap(s,462,size).length*(size+4))+pad,0),0)+(links.length?26+links.length*21:0)

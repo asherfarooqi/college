@@ -24,15 +24,20 @@ function vtLimit(d) {
   return [d.two > limit ? 'bad' : 'ok', d.two + ' / ' + limit + ' two-year credits allowed (50%)' +
     (d.two > limit ? '. Replace ' + amount(d.two - limit) + ' excess credits.' : '.')]
 }
-// Course applicability is deliberately unknown. Attempted hours are never
-// deducted as if they were approved transfer, exam or dual-enrollment credit.
+// Course applicability is deliberately unknown. Credits a student brings can prove
+// a plan is too short, but never prove that it is long enough.
 function degreeBalance(d, total) {
   const planned = cap(d)
   if (planned == null || !knownCredit(total) || !total) return []
   const need = amount(total - planned)
   if (need <= 0) return [['', 'The plan covers ' + total + ' credits by volume. Verify required courses and sequencing.']]
+  if (knownCredit(d.bring)) return d.bring < need
+    ? [['bad', 'You bring ' + d.bring + ' credits and plan ' + planned + ' more. That is ' + amount(need - d.bring) + ' short of ' + total + ', even if every credit transfers.']]
+    : [['warn', d.bring === need ? 'Confirm that all ' + need + ' credits you bring count toward this degree.' : 'Confirm that at least ' + need + ' of your ' + d.bring + ' credits count toward this degree.']]
   return [['warn', 'Plan covers ' + planned + ' of ' + total + ' credits. Confirm ' + need + ' applicable prior credits or add coursework.']]
 }
+// For schools whose exact degree total still needs checking: report a shortfall only.
+function shortOf120(d) { return degreeBalance(d, 120).filter(([k]) => k === 'bad') }
 const schools = [
   {
     name:'UVA', color:'#da7337',
@@ -59,7 +64,10 @@ const schools = [
       [d.term === 'Spring' ? 'bad' : d.term === 'Fall' ? 'ok' : 'warn','McIntire admits transfers in fall only.'],
       answer(d.writing,'First Writing Requirement (3–6 credits)'),
       answer(d.micro,'Microeconomics (3 credits)'),
-      answer(d.intro,'Introduction to Business (3 credits)')
+      answer(d.intro,'Introduction to Business (3 credits)'),
+      knownCredit(d.uva) && d.uva > 48
+        ? ['warn','McIntire lists 24–48 credits for transfer applicants. Ask how your ' + d.uva + ' would be treated.']
+        : ['','McIntire lists 24–48 credits for transfer applicants. Everyone starts as a second-year student.']
     ],
     grad:d=>d.track === 'Business' ? [
       minimum(d.terms,6,'semesters for McIntire’s three-year sequence'),
@@ -86,7 +94,9 @@ const schools = [
       ...(d.term === 'Spring' ? [
         ['','Apply by October 1 of the prior year. Materials are due October 9.'],
         ...(d.first === 'Yes' ? [['warn','First-semester applicants can apply but usually lack enough graded coursework.']] : [])
-      ] : d.term === 'Fall' ? [['','Apply by March 1. Materials are due March 12.']] : [['warn','Confirm the intended entry term.']])
+      ] : d.term === 'Fall' ? [['','Apply by March 1. Materials are due March 12.']] : [['warn','Confirm the intended entry term.']]),
+      ...(Number(d.year) > 2028 || Number(d.year) === 2028 && d.term === 'Fall'
+        ? [['warn','From fall 2028, applicants need two units of one foreign or classical language, or ASL.']] : [])
     ],
     business:d=>[
       answer(d.calc,'Calculus-based course, even if nontransferable (VCCS MTH 261, 262 or 263)'),
@@ -98,7 +108,7 @@ const schools = [
     grad:d=>[
       minimum(cap(d),knownCredit(d.total) && d.total > 0 ? d.total / 4 : null,'credits at VT (25% of degree)'),
       vtLimit(d),
-      ...degreeBalance(d,d.total)
+      ...(knownCredit(d.total) && d.total > 0 ? degreeBalance(d,d.total) : shortOf120(d))
     ]
   },
   {
@@ -120,7 +130,8 @@ const schools = [
     business:d=>[
       ['warn','Apply separately after one W&M semester. Verify 39 total credits including accepted transfer, AP and dual credits.'],
       ['','Check BUAD 203, ECON 101 and MATH 108, 111 or 131. Take BUAD 200 and BUAD 231/L on campus.'],
-      ['warn','Check the entry catalog. The 2026–27 statistics exception covers select VCCS or Richard Bland courses.']
+      ['warn','Check the entry catalog. The 2026–27 statistics exception covers select VCCS or Richard Bland courses.'],
+      ['','Mason needs a 2.5 GPA when you apply and when you start. Transfer students apply by June 15 for fall or January 10 for spring.']
     ],
     grad:d=>[
       minimum(cap(d),60,'credits in residence at W&M'),
@@ -165,10 +176,10 @@ grad:d=>[minimum(cap(d),30,'VCU credits for a 120-credit degree'),['warn','Earn 
 ['Transfer checklist','www.odu.edu/admission/undergraduate'],['Academic policies','catalog.odu.edu/undergraduate/policies/academic-policies/'],['Strome College','catalog.odu.edu/undergraduate/business/'],['Accounting BSBA example','catalog.odu.edu/undergraduate/business/accounting/accounting-bsba/']],
 rules:d=>[attended(d),transcript(d),['','Submit all prior college transcripts. Military credit does not count toward the 24-credit threshold.'],termCheck(d)],
 business:()=>[['warn','Confirm Strome requirements for your major. Accounting BSBA requires at least 25% of degree credits through ODU.']],
-grad:d=>[['warn','Confirm the degree total and residence requirements for your major.'],['',cap(d)==null?'Enter a semester plan to calculate capacity.':'Your plan allows '+cap(d)+' credits at ODU before sequencing constraints.']]}
+grad:d=>[['warn','Confirm the degree total and residence requirements for your major.'],['',cap(d)==null?'Enter a semester plan to calculate capacity.':'Your plan allows '+cap(d)+' credits at ODU before sequencing constraints.'],...shortOf120(d)]}
 )
 const identities=[
-['uva','University of Virginia','VA','McIntire · Commerce','#a34d28'],
+['uva','University of Virginia','UVA','McIntire · Commerce','#a34d28'],
 ['vt','Virginia Tech','VT','Pamplin · Business','#812a48'],
 ['wm','William & Mary','W&M','Mason · Business','#246456'],
 ['gmu','George Mason University','GMU','Costello · Business','#216557'],
@@ -179,19 +190,20 @@ schools.forEach((s,i)=>{const [id,full,abbr,program,ink]=identities[i];Object.as
 
 schools[4].sources.push(['Transfer dates','www.jmu.edu/admissions/apply/dates-and-deadlines.shtml'])
 schools[5].sources.push(['Transfer dates','admissions.vcu.edu/apply-to-vcu/deadlines/'])
+// [fall, spring (prior year), fall note, spring note, source index]
 const datesBySchool={
- uva:['03-01','10-01','Spring is limited to Arts & Sciences.',0],
- vt:['03-01','10-01','Check separate supporting material deadlines.',3],
- wm:['03-01','10-01','Check separate transcript deadlines.',3],
- gmu:['03-01','10-01','Later applications depend on space.',0],
- jmu:['03-01','10-15','All application materials are due together.',3],
- vcu:['03-15','11-01','For spring 2027, confirm rolling availability after the deadline.',3],
- odu:['08-01','11-01','Later applications receive rolling review.',0]
+ uva:['03-01','10-01','All materials are due the same day.','Arts & Sciences only. All materials are due the same day.',0],
+ vt:['03-01','10-01','Supporting materials are due March 12.','Supporting materials are due October 9.',3],
+ wm:['03-01','10-01','Transcripts and the mid-term report are due March 15.','Transcripts and the mid-term report are due October 15.',3],
+ gmu:['03-01','10-01','Later applications depend on space.','Later applications depend on space.',0],
+ jmu:['03-01','10-15','All materials are due the same day.','All materials are due the same day.',3],
+ vcu:['03-15','11-01','Apply by March 15 for a decision by May 1.','Later applications receive rolling review.',3],
+ odu:['08-01','11-01','Later applications receive rolling review.','Later applications receive rolling review.',0]
 }
 function cutoff(s,d){
- const [fall,spring,detail,index]=datesBySchool[s.id],isSpring=d.term==='Spring'
+ const [fall,spring,fallNote,springNote,index]=datesBySchool[s.id],isSpring=d.term==='Spring'
  const iso=!fall?null:(Number(d.year)-(isSpring?1:0))+'-'+(isSpring?spring:fall)
- return {iso,detail:s.id==='vcu'&&!isSpring?'For fall 2027, complete applications by March 15 receive a decision by May 1.':detail,link:'https://'+s.sources[index][1],name:s.name,cycle:d.term+' '+d.year,provisional:Number(d.year)!==2027}
+ return {iso,detail:isSpring?springNote:fallNote,link:'https://'+s.sources[index][1],name:s.name,id:s.id,cycle:d.term+' '+d.year,provisional:Number(d.year)!==2027}
 }
 
 // External transfer routes at specific campuses, not system-wide policies.
@@ -205,15 +217,59 @@ schools.push({
  id:'rutgers',name:'Rutgers',full:'Rutgers University · New Brunswick',abbr:'RU',program:'RBS · New Brunswick',ink:'#af263d',
  sources:[['Transfer credentials','www.admissions.rutgers.edu/apply/transfer-applicants'],['New Brunswick dates','www.admissions.rutgers.edu/apply/dates-deadlines/new-brunswick'],['RBS external transfers','www.business.rutgers.edu/undergraduate-new-brunswick/transfers-non-rutgers']],
  rules:d=>[minimum(d.ruCredits,12,'post-HS credits with final grades by required dates'),transcript(d),termCheck(d)],
- business:d=>[[d.term==='Spring'?'bad':d.term==='Fall'?'ok':'warn','External business transfers enter in fall only.'],answer(d.ruMath,'Four-credit equivalent of Rutgers 01:640:115 precalculus'),minimum(d.ruCore,2,'approved foundations among microeconomics, macroeconomics, calculus I and business statistics'),[d.year==='2027'?'':'warn','Fall 2027 prerequisites are due by the end of spring 2027. Recheck any later cycle.']],
- grad:d=>[['warn','Verify New Brunswick school-specific residence and major credits. Newark rules do not apply.'],['',cap(d)==null?'Enter planned semesters and course load.':'Planned capacity is '+cap(d)+' credits before prerequisites and sequencing.']]
+ business:d=>[[d.term==='Spring'?'bad':d.term==='Fall'?'ok':'warn','External business transfers enter in fall only.'],minimum(d.gpa,3,'cumulative GPA when you apply to Rutgers Business'),answer(d.ruMath,'Four-credit equivalent of Rutgers 01:640:115 precalculus'),minimum(d.ruCore,2,'approved foundations among microeconomics, macroeconomics, calculus I and business statistics'),[d.year==='2027'?'':'warn','Fall 2027 prerequisites are due by the end of spring 2027. Recheck any later cycle.'],['','Rutgers Business takes up to 60 community college credits, and only recognizes them once the associate degree is complete.']],
+ grad:d=>[['warn','Verify New Brunswick school-specific residence and major credits. Newark rules do not apply.'],['',cap(d)==null?'Enter planned semesters and course load.':'Planned capacity is '+cap(d)+' credits before prerequisites and sequencing.'],...shortOf120(d)]
 },{
  id:'psu',name:'Penn State',full:'Penn State · University Park',abbr:'PSU',program:'Smeal · University Park',ink:'#244675',
  sources:[['University Park requirements','www.psu.edu/resources/transfer-students/admission-requirements'],['Degree residence','www.psu.edu/resources/admitted-students/transfer-checklist'],['Major review and Smeal','www.psu.edu/resources/transfer-students/application-review'],['Transfer definitions','www.psu.edu/resources/faq/transfer-students'],['Rolling admission dates','www.psu.edu/resources/transfer-students/deadlines']],
  rules:d=>[minimum(d.att,18,'attempted post-HS credits at an accredited institution'),minimum(d.gpa,2.5,'GPA for University Park'),minimum(d.psuTerms,4,'full-time college semesters by transfer to University Park'),['warn','Confirm the priority filing date and major availability. Rolling review does not ensure space.'],termCheck(d)],
- business:()=>[['warn','Check Smeal eligibility for the intended major before applying. Do not rely on switching into Smeal later.']],
- grad:d=>[minimum(cap(d),36,'Penn State credits within the final 60 for a bachelor’s degree'),['warn','Verify which credits fall within the final 60 and count toward the major.']]
+ business:()=>[['warn','Check Smeal eligibility for the intended major before applying. Do not rely on switching into Smeal later.'],['','Required prerequisite courses need a C (2.0) or better.']],
+ grad:d=>[minimum(cap(d),36,'Penn State credits within the final 60 for a bachelor’s degree'),['warn','Verify which credits fall within the final 60 and count toward the major.'],...shortOf120(d)]
 })
-datesBySchool.umd=['06-01','11-15','Regular deadline. Early action is March 1 for fall and August 1 for spring.',3]
-datesBySchool.rutgers=['02-01','10-01','Later review depends on available programs and space.',1]
-datesBySchool.psu=[null,null,'Rolling review. Verify priority dates by major. No calendar event created.',4]
+datesBySchool.umd=['06-01','11-15','Early action is March 1. Smith gives priority to that date.','Early action is August 1. Smith gives priority to that date.',3]
+datesBySchool.rutgers=['02-01','10-01','Later review depends on available programs and space.','Some schools are closed to spring transfers.',1]
+datesBySchool.psu=[null,null,'Rolling review. Ask for the priority date for your major.','Rolling review. Ask for the priority date for your major.',4]
+
+// Published rules that set a floor on time at the new school, whatever transfers in.
+const floors={
+ uva:(d,load)=>d.track==='Business'
+   ? [[6,'McIntire is a three-year program'],[60/load,'60 credits must be earned at UVA']]
+   : [[4,'UVA requires four full-time semesters']],
+ vt:(d,load,total)=>[[total/4/load,'25% of the degree must be earned at Virginia Tech']],
+ wm:(d,load)=>[[60/load,'60 credits must be earned at William & Mary']],
+ jmu:(d,load)=>[[2,'JMU requires two regular semesters'],[30/load,'30 credits must be earned at JMU']],
+ vcu:(d,load)=>[[30/load,'30 credits must be earned at VCU']],
+ psu:(d,load)=>[[36/load,'36 credits must be earned at Penn State']]
+}
+function termAfter(d,n){
+ const last=Number(d.year)*2+(d.term==='Spring'?0:1)+n-1
+ return (last%2?'Fall ':'Spring ')+Math.floor(last/2)
+}
+// Fewest fall and spring semesters possible: the longest of the credits left and the
+// school's own floors. This is a best case. It assumes every credit brought in counts.
+function estimate(s,d){
+ const load=knownCredit(d.load)&&d.load>0?d.load:15
+ const total=s.id==='vt'&&knownCredit(d.total)&&d.total>0?d.total:120
+ const bring=knownCredit(d.bring)?d.bring:knownCredit(d.att)?d.att:null
+ const up=n=>Math.max(1,Math.ceil(amount(n)))
+ const left=bring==null?null:Math.max(0,amount(total-bring))
+ const credits=left==null?null:up(left/load)
+ let semesters=credits,why=left==null?'':left+' credits left at '+load+' a semester'
+ for(const [n,reason] of floors[s.id]?.(d,load,total)||[])if(semesters==null||up(n)>semesters){semesters=up(n);why=reason}
+ return {semesters,why,credits,partial:bring==null,finish:semesters==null?null:termAfter(d,semesters)}
+}
+
+// Short facts for the school comparison table: credits to apply, GPA, time or credits
+// you must complete there, business entry. Null means our sources did not state one.
+const facts={
+ uva:['24 transferable',null,'4 semesters, or 6 for McIntire','Fall entry only'],
+ vt:['12 attempted','Most have 3.0 or higher','25% of the degree','Calculus, economics and accounting first'],
+ wm:['Any college work',null,'60 credits','Separate application after one semester'],
+ gmu:['24, or add a high school transcript','2.5',null,'Plan it with Costello advising'],
+ jmu:['Any college work','3.0 is competitive','30 credits over 2 semesters','3.0 GPA and the lower-level core'],
+ vcu:['24 for priority review','2.5 is competitive','25% of the degree','Varies by concentration'],
+ odu:['24, or add a high school transcript',null,null,'Varies by major'],
+ umd:['12 completed',null,null,'3.0 GPA, 45 credits, 3 gateway courses'],
+ rutgers:['12 with final grades',null,null,'Fall entry only, 3.0 GPA'],
+ psu:['18 attempted and 4 full-time semesters','2.5','36 of the last 60 credits','Check that your major takes transfers']
+}

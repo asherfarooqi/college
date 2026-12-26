@@ -7,8 +7,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const program = fs.readFileSync(path.join(__dirname,'rules.js'),'utf8')
-const { schools, audit, date, cap, minimum, answer, cutoff } =
-  vm.runInNewContext(program+'\n;({schools,audit,date,cap,minimum,answer,cutoff})',{}, {filename:'rules.js'})
+const { schools, audit, date, cap, minimum, answer, cutoff, estimate, facts } =
+  vm.runInNewContext(program+'\n;({schools,audit,date,cap,minimum,answer,cutoff,estimate,facts})',{}, {filename:'rules.js'})
 let checks=0
 const [u,v,w] = schools
 const d = Object.freeze({recent:'Yes',attended:'Yes',first:'No',fallCredits:24,months:12,uva:24,att:60,standing:'Yes',degree:'No',returnable:'Yes',track:'Business',term:'Fall',terms:4,load:15,total:120,two:60})
@@ -134,4 +134,48 @@ eq(penn.grad({...d,terms:2,load:18})[0][0],'ok','Penn State residence volume')
 eq(rutgers.business({...d,term:'Spring'})[0][0],'bad','Fall only business')
 eq(maryland.business({...d,gpa:2.99})[0][0],'bad','Smith GPA floor')
 eq(maryland.business({...d,smithCredits:45})[1][0],'ok','Smith credits')
-console.log(checks+' policy checks passed (boundaries, unknowns, program separation and official sources).')
+
+/* Credits brought in: they can prove a plan is too short, never that it is long enough. */
+for(const s of schools){
+ const at=bring=>s.grad({...d,bring}).flat().join(' ')
+ match(at(32),/28 short of 120/,s.name+' credit shortfall')
+ eq(/short of 120/.test(at(60)),false,s.name+' no shortfall at 60 credits')
+ eq(/short of 120/.test(at(undefined)),false,s.name+' unknown credits are not a shortfall')
+}
+match(v.grad({...d,total:null,bring:32}).flat().join(' '),/28 short of 120/,'Virginia Tech shortfall without a degree total')
+
+/* Graduation estimate */
+const e=(id,patch)=>estimate(schools.find(s=>s.id===id),{...d,year:'2027',bring:60,...patch})
+eq(e('uva').semesters,6,'McIntire takes six semesters whatever transfers')
+eq(e('uva').finish,'Spring 2030','Six semesters from fall 2027')
+eq(e('uva',{track:'University only'}).semesters,4,'UVA four-semester minimum')
+eq(e('vt').finish,'Spring 2029','Four semesters from fall 2027')
+eq(e('wm',{bring:110}).semesters,4,'W&M residence floor beats credits')
+eq(e('vt',{bring:110}).semesters,2,'Virginia Tech 25% floor')
+eq(e('jmu',{bring:119}).semesters,2,'JMU two-semester floor')
+eq(e('gmu',{bring:32}).semesters,6,'88 credits at 15 a semester')
+eq(e('gmu',{bring:32,load:18}).semesters,5,'88 credits at 18 a semester')
+eq(e('gmu',{term:'Spring'}).finish,'Fall 2028','Four semesters from spring 2027')
+eq(e('gmu',{bring:200}).semesters,1,'Never fewer than one semester')
+eq(e('gmu',{bring:null,att:null}).semesters,null,'No estimate without credits')
+eq(e('gmu',{bring:null,att:32}).semesters,6,'Attempted credits stand in for a missing total')
+eq(e('uva',{bring:null,att:null}).partial,true,'Estimate marked partial without credits')
+for(const s of schools)eq(facts[s.id].length,4,s.name+' comparison facts')
+
+/* Requirements added after the December 2026 source review */
+eq(rutgers.business({...d,gpa:2.99})[1][0],'bad','Rutgers Business GPA floor')
+eq(rutgers.business({...d,gpa:3})[1][0],'ok','Rutgers Business GPA met')
+eq(u.business({...d,uva:48}).at(-1)[0],'','McIntire credit window')
+eq(u.business({...d,uva:49}).at(-1)[0],'warn','Above the McIntire credit window')
+match(w.business(d).flat().join(' '),/2\.5 GPA/,'Mason GPA')
+const language=(term,year)=>/classical language/.test(v.rules({...d,term,year}).flat().join(' '))
+eq([language('Fall','2027'),language('Spring','2028'),language('Fall','2028'),language('Spring','2029')].join(),'false,false,true,true','Virginia Tech language rule starts fall 2028')
+
+/* Report file: every cross-reference has to point at the object it names. */
+const makePDF=require('./pdf.js')
+const report=Buffer.from(makePDF({title:'Transfer plan',headline:'Test',subtitle:'x',date:'1/1/2027',profile:['a — 1'],actions:[],remaining:0,notes:'(parens) \\ slash',schools:schools.map(s=>({name:s.name,campus:s.full,finish:'Spring 2029',late:0,why:'4 semesters.',links:s.sources.map(([label,url])=>({label,url:'https://'+url})),sections:['r','p','g'].map(k=>{const raw=audit(s,d)[k];return {title:k,state:'ok',raw,rows:[]}})}))})).toString('latin1')
+eq(report.startsWith('%PDF-1.4'),true,'PDF header')
+const start=Number(report.match(/startxref\n(\d+)/)[1])
+eq(report.slice(start,start+4),'xref','PDF cross-reference table')
+report.slice(start).match(/\d{10} 00000 n/g).forEach((row,i)=>eq(report.slice(+row.slice(0,10)).startsWith((i+1)+' 0 obj'),true,'PDF object '+(i+1)))
+console.log(checks+' checks passed (school rules, graduation estimates, official sources and report file).')

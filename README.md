@@ -1,6 +1,8 @@
 # Vela
 
-A browser-based transfer planning workspace for students and educational consultants comparing UVA, Virginia Tech, William & Mary, George Mason, James Madison, VCU, Old Dominion, Maryland (College Park), Rutgers (New Brunswick) and Penn State (University Park).
+A browser-based transfer planner. It shows how many semesters each school would really take you to finish, and what stands in the way. It covers UVA, Virginia Tech, William & Mary, George Mason, James Madison, VCU, Old Dominion, Maryland (College Park), Rutgers (New Brunswick) and Penn State (University Park).
+
+It's for students and families comparing schools, and for educational consultants working through several students' plans.
 
 ## Run locally
 
@@ -10,25 +12,37 @@ Open index.html in a modern browser, or run the following from this folder for c
 python3 -m http.server 8741 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8741/ and choose the example or start a new plan. No install, API keys or subscriptions are needed.
+Then open http://127.0.0.1:8741/. No install, API keys or subscriptions are needed.
 
 ## Project map
 
-- index.html, schools.html, about.html and dashboard.html provide the public pages and local workspace.
-- TransferIQ.html and app.js handle comparisons, pinned plans, assignments and reports.
-- profiles.js and site.js manage browser-local profiles and navigation.
-- rules.js holds school requirements, official URLs and the review date. Recheck published requirements for the intended entry term.
-- pdf.js generates the family PDF locally. Vela-Example.pdf is a fictional example.
-- style.css contains shared responsive layouts.
+- index.html, schools.html, about.html and dashboard.html are the public pages and My plans. site.js runs them.
+- planner.html and app.js are the planner: details, results, to-do list and report.
+- rules.js holds school requirements, deadlines, official URLs, the review date and the graduation estimate.
+- pdf.js generates the family report. ui.js holds shared helpers, the semester bar and the calendar file.
+- profiles.js manages workspaces in browser storage.
+- style.css is the one stylesheet.
+- TransferIQ.html redirects old links to planner.html. Storage keys keep their original names, so earlier saved plans still open.
+- Vela-Example.pdf and Vela-Fall-2027.ics are samples exported from the planner.
 
-Run the policy suite with Node.js using `node test.cjs`.
+Run the tests with `node test.cjs`. When you change a CSS or JS file, raise the `?v=` number in the HTML pages so browsers fetch the new one.
+
+## How the graduation estimate works
+
+For each school, `estimate` in rules.js takes the longest of:
+
+1. Credits left (120, or the Virginia Tech degree total) divided by the planned course load.
+2. Credits or semesters the school says must be completed there.
+3. A fixed program length, such as McIntire's three years.
+
+It is a best case. It assumes every credit brought in counts, uses fall and spring terms only, and ignores course sequencing.
+
+## Keeping the rules current
+
+Recheck every published requirement before each cycle and update `date` in rules.js. Dates for 2028 and later are projected from the 2027 cycle and labeled that way. Penn State has no calendar date because its priority dates vary by major.
 
 ## Limits and privacy
 
-Local profiles organize saved cases. They are not authenticated accounts. Anyone using the same browser profile can access all local cases. No backend or cloud sync is included. Use anonymous codes only. Keep real reports, records and transcripts out of version control. Private notes are excluded from family PDFs.
+Workspaces organize saved plans. They are not accounts, and anyone using the same browser can open them. There is no backend or cloud sync. My plans can download and restore a backup file, which includes private notes. Private notes are left out of family reports. Use codes instead of names, and keep real reports, backups and transcripts out of version control.
 
-Business is the first supported program. The app cannot determine guaranteed admission, course equivalencies, admission probability or a final graduation date.
-
-Choose a shortlist on the plan page. Download the application calendar to import upcoming dates into your own calendar. Later cycles are projections. Confirm dates and program rules directly with each school. The original planner URL and local storage keys remain compatible with earlier cases.
-
-The example calendar covers nine published fall 2027 application dates. Maryland uses its regular deadline. Penn State is excluded pending a verified program filing date. The previous TransferIQ example is retained for compatibility.
+Business is the only program reviewed in detail. Vela can't determine guaranteed admission, course equivalencies, admission probability or a final graduation date.

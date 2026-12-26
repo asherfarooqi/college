@@ -4,3 +4,4 @@
 !Vela-Example.pdf
 .env*
 node_modules/
+Vela-backup-*.json

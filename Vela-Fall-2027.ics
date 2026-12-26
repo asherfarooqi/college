@@ -3,68 +3,131 @@ VERSION:2.0
 PRODID:-//Vela//Transfer Planner//EN
 BEGIN:VEVENT
 UID:Rutgers2027-02-01@vela.local
-DTSTAMP:20261223T025709Z
+DTSTAMP:20261226T080951Z
 DTSTART;VALUE=DATE:20270201
 SUMMARY:Rutgers transfer application - Fall 2027
+DESCRIPTION:Later review depends on available programs and space. Confir
+ m the date with the school.
 URL:https://www.admissions.rutgers.edu/apply/dates-deadlines/new-brunswi
  ck
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Rutgers transfer application due in two weeks
+TRIGGER:-P14D
+END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:UVA2027-03-01@vela.local
-DTSTAMP:20261223T025709Z
+DTSTAMP:20261226T080951Z
 DTSTART;VALUE=DATE:20270301
 SUMMARY:UVA transfer application - Fall 2027
+DESCRIPTION:All materials are due the same day. Confirm the date with th
+ e school.
 URL:https://admission.virginia.edu/transfer/transfer-faq
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:UVA transfer application due in two weeks
+TRIGGER:-P14D
+END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:VirginiaTech2027-03-01@vela.local
-DTSTAMP:20261223T025709Z
+DTSTAMP:20261226T080951Z
 DTSTART;VALUE=DATE:20270301
 SUMMARY:Virginia Tech transfer application - Fall 2027
+DESCRIPTION:Supporting materials are due March 12. Confirm the date with
+  the school.
 URL:https://www.vt.edu/admissions/undergraduate/apply/dates-and-deadline
  s.html
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Virginia Tech transfer application due in two weeks
+TRIGGER:-P14D
+END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:WilliamMary2027-03-01@vela.local
-DTSTAMP:20261223T025709Z
+DTSTAMP:20261226T080951Z
 DTSTART;VALUE=DATE:20270301
 SUMMARY:William & Mary transfer application - Fall 2027
+DESCRIPTION:Transcripts and the mid-term report are due March 15. Confir
+ m the date with the school.
 URL:https://www.wm.edu/admission/undergraduateadmission/how-to-apply/dat
  esdeadlines/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:William & Mary transfer application due in two weeks
+TRIGGER:-P14D
+END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:GeorgeMason2027-03-01@vela.local
-DTSTAMP:20261223T025709Z
+DTSTAMP:20261226T080951Z
 DTSTART;VALUE=DATE:20270301
 SUMMARY:George Mason transfer application - Fall 2027
+DESCRIPTION:Later applications depend on space. Confirm the date with th
+ e school.
 URL:https://www.gmu.edu/transfer/requirements
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:George Mason transfer application due in two weeks
+TRIGGER:-P14D
+END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:JamesMadison2027-03-01@vela.local
-DTSTAMP:20261223T025709Z
+DTSTAMP:20261226T080951Z
 DTSTART;VALUE=DATE:20270301
 SUMMARY:James Madison transfer application - Fall 2027
+DESCRIPTION:All materials are due the same day. Confirm the date with th
+ e school.
 URL:https://www.jmu.edu/admissions/apply/dates-and-deadlines.shtml
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:James Madison transfer application due in two weeks
+TRIGGER:-P14D
+END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:VCU2027-03-15@vela.local
-DTSTAMP:20261223T025709Z
+DTSTAMP:20261226T080951Z
 DTSTART;VALUE=DATE:20270315
 SUMMARY:VCU transfer application - Fall 2027
+DESCRIPTION:Apply by March 15 for a decision by May 1. Confirm the date 
+ with the school.
 URL:https://admissions.vcu.edu/apply-to-vcu/deadlines/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:VCU transfer application due in two weeks
+TRIGGER:-P14D
+END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:Maryland2027-06-01@vela.local
-DTSTAMP:20261223T025709Z
+DTSTAMP:20261226T080951Z
 DTSTART;VALUE=DATE:20270601
 SUMMARY:Maryland transfer application - Fall 2027
+DESCRIPTION:Early action is March 1. Smith gives priority to that date. 
+ Confirm the date with the school.
 URL:https://admissions.umd.edu/apply/transfer-application-faqs
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Maryland transfer application due in two weeks
+TRIGGER:-P14D
+END:VALARM
 END:VEVENT
 BEGIN:VEVENT
 UID:OldDominion2027-08-01@vela.local
-DTSTAMP:20261223T025709Z
+DTSTAMP:20261226T080951Z
 DTSTART;VALUE=DATE:20270801
 SUMMARY:Old Dominion transfer application - Fall 2027
+DESCRIPTION:Later applications receive rolling review. Confirm the date 
+ with the school.
 URL:https://www.odu.edu/admission/undergraduate
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Old Dominion transfer application due in two weeks
+TRIGGER:-P14D
+END:VALARM
 END:VEVENT
 END:VCALENDAR

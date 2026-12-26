@@ -1,168 +1,504 @@
-const $=id=>document.getElementById(id), form=$('f'), fields={}, yes=['Unknown','Yes','No']
-const groups=[
-['Entry plan',[['term','Term',['Fall','Spring']],['year','Year',['2027','2028','2029']],['track','Program',['University only','Business']]]],
-['College history',[['months','Months from HS graduation to entry',600],['att','Credits attempted, including ongoing',1000],['earned','Completed civilian college credits (exclude ongoing)',1000],['uva','UVA transferable credits, including ongoing',1000],['gpa','Cumulative GPA (4.0 scale)',4],['umdCredits','UMD · Completed regionally accredited credits after high school',1000],['ruCredits','Rutgers · Post-HS credits with final grades by filing dates',1000],['psuTerms','Penn State · Full-time semesters completed by transfer',80],['attended','Attended college after high school?'],['degree','Bachelor’s already earned?'],['first','In first college semester?'],['fallCredits','UVA credits completed by fall end',1000]],'Semester credits after high school only. Exclude AP and dual enrollment. Leave uncertain values blank.'],
-['Academic standing',[['standing','Good standing at all colleges?'],['recent','Good standing at latest college?'],['returnable','Good standing and eligible to return at last full-time college?']]],
-['Graduation plan',[['terms','Target semesters after transfer',40],['load','Planned credits per semester',40],['total','VT degree credits required',500],['two','Two-year credits to apply at VT',1000]]],
-['Business coursework',[['smithCredits','Smith · Cumulative credits by end of application semester',1000],['smithCourses','Smith · Accounting, statistics and calculus gateways confirmed at C− or higher?'],['ruMath','Rutgers · Four-credit precalculus equivalent confirmed?'],['ruCore','Rutgers · Approved foundations by spring end (micro, macro, calculus I, business statistics)',4],['writing','UVA · First Writing'],['micro','UVA · Microeconomics'],['intro','UVA · Introduction to Business'],['calc','VT · Calculus-based course'],['econ','VT · ECON 2005 or 2006'],['acct','VT · ACIS 2115']],'Mark Yes only for a confirmed requirement. Use Unknown for pending equivalency reviews.']]
-groups.forEach(([title,items,hint],i)=>{
-let content=items.map(([id,label,t=yes])=>{fields[id]=[label,t];return '<label id="wrap'+id+'">'+label+(Array.isArray(t)?'<select id="'+id+'">'+t.map(x=>'<option>'+x+'</option>').join('')+'</select>':'<input type=number id="'+id+'" min="'+(['terms','load','total'].includes(id)?1:0)+'" max="'+t+'" step="'+(['months','terms','psuTerms','ruCore'].includes(id)?1:.01)+'">')+'</label>'}).join('')
-if(!i)$('setup').innerHTML='<label>Case code<input id=code maxlength=20 placeholder=VA-102></label>'+content
-else form.insertAdjacentHTML('beforeend','<details id="group'+i+'" '+(i===1?'open':'')+'><summary>'+title+'</summary><div class=pad><small>'+(hint||'')+'</small><div class=fields>'+content+'</div></div></details>')
-})
-const initial=['uva','vt','wm']
-let picks=initial.slice()
-$('choices').innerHTML=schools.map(s=>'<label><input type=checkbox value="'+s.id+'">'+s.full+'</label>').join('')
-const boxes=[...$('choices').querySelectorAll('input')]
-function choose(ids){picks=ids;dirty=true;expanded=false;$('expand').textContent='Show all checks';$('cards').replaceChildren();$('notice').textContent='';render()}
-boxes.forEach(b=>b.onchange=()=>choose(boxes.filter(x=>x.checked).map(x=>x.value)))
-$('allSchools').onclick=()=>choose(schools.map(s=>s.id))
-$('finishPick').onclick=()=>{$('picker').open=false}
-let assignments={},base=null,current='compare'
-const escapeText=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-function show(page){current=page;$('edit').textContent=page==='profile'?'Review plan →':'Edit profile';for(const tab of document.querySelectorAll('[data-page]')){const on=tab.dataset.page===page;tab.classList.toggle('active',on);$(tab.dataset.page).hidden=!on}}
-document.querySelectorAll('[data-page]').forEach(t=>t.onclick=()=>show(t.dataset.page))
-$('edit').onclick=()=>show(current==='profile'?'compare':'profile');$('return').onclick=()=>show('compare')
-let sample='',done=new Set(),expanded=false,model,dirty=false
-const demoData={track:'Business',term:'Fall',year:'2027',months:16,att:32,uva:24,gpa:3.35,standing:'Yes',recent:'Yes',returnable:'Yes',attended:'Yes',degree:'No',terms:4,load:15,total:120,two:30,writing:'Yes',micro:'Yes',calc:'Yes',econ:'Yes',acct:'No',code:'VA-102'}
-function values(){return Object.fromEntries(Object.entries(fields).map(([k,[,t]])=>[k,Array.isArray(t)?$(k).value:$(k).value===''?null:+$(k).value]))}
-const names=['University entry','Program','Graduation plan'],tags={bad:'Gap',warn:'Verify',ok:'Met','':'Info'},icons={bad:'!',warn:'?',ok:'✓','':'•'}
-function render(){
-const d=values(),biz=d.track==='Business',spring=d.term==='Spring',code=$('code').value
-$('edit').textContent=current==='profile'?'Review plan →':'Edit profile'
-const selected=schools.filter(s=>picks.includes(s.id)),has=(...ids)=>ids.some(id=>picks.includes(id))
-boxes.forEach(b=>{b.checked=has(b.value);b.disabled=b.checked&&picks.length===1})
-$('pickTitle').textContent='Schools ('+selected.length+')  ·  '+selected.map(s=>s.abbr).join(' / ')+'   ·   Edit'
-$('allSchools').disabled=selected.length===schools.length
-const visible={umdCredits:has('umd'),ruCredits:has('rutgers'),psuTerms:has('psu'),smithCredits:biz&&has('umd'),smithCourses:biz&&has('umd'),ruMath:biz&&has('rutgers'),ruCore:biz&&has('rutgers'),months:has('uva'),uva:has('uva'),earned:has('gmu','odu','vcu','rutgers'),standing:has('uva','vcu'),recent:has('vt'),returnable:has('wm'),first:spring&&has('uva','vt'),fallCredits:spring&&has('uva'),total:has('vt'),two:has('vt'),writing:biz&&has('uva'),micro:biz&&has('uva'),intro:biz&&has('uva'),econ:biz&&has('vt'),acct:biz&&has('vt'),calc:biz&&has('vt')}
-const relevant=k=>visible[k]!==false
-for(const [k,v] of Object.entries(visible)){$('wrap'+k).hidden=!v;if(!v)d[k]=null}
-$('group4').hidden=!biz||!has('uva','vt','umd','rutgers');$('group2').hidden=!has('uva','vt','wm','vcu')
-let err=Object.keys(fields).filter(relevant).find(k=>!$(k).validity.valid)
-let msg=err?'Check '+fields[err][0]+' (range '+$(err).min+'–'+$(err).max+').':code&&!/^[a-zA-Z0-9_-]+$/.test(code)?'Use letters, digits, underscores or hyphens in the case code.':d.att!=null&&(d.umdCredits>d.att||d.earned>d.att||d.uva>d.att||d.two>d.att||spring&&d.fallCredits>d.att)?'Completed, UVA and two-year credits cannot exceed attempted hours.':d.attended==='No'&&(d.att>0||d.earned>0||d.uva>0||spring&&d.fallCredits>0)?'Check attendance against attempted credits.':d.standing==='Yes'&&d.recent==='No'?'Check latest standing against all colleges.':''
-$('error').textContent=msg
-let blank=!Object.keys(fields).slice(3).filter(relevant).some(k=>d[k]!=null&&d[k]!=='Unknown')
-$('save').disabled=$('report').disabled=!!msg||blank
-$('status').textContent=[activeProfile.label,sample||'Case',code||'Anonymous',dirty?'Unsaved changes':''].filter(Boolean).join('  /  ')
-$('demo').hidden=!!sample
-if(msg){$('brief').textContent=msg;for(const id of ['cards','tasks','count','scenario','calendar','shown','badge','sources'])$(id).replaceChildren();model=null;return}
-const results=selected.map(s=>audit(s,d)),gaps=[],checks=[],open=new Set([...document.querySelectorAll('#cards details[open]')].map(x=>x.id))
-const models=selected.map((s,i)=>{
-let sections=['r','p','g'].map((k,j)=>{
-const rows=results[i][k];if(!j&&['jmu','vcu','odu','umd','rutgers'].includes(s.id)){const event=cutoff(s,d);rows.push(['',(event.provisional?'Projected application date · verify ':'Application date · ')+event.iso+'. Check separate material deadlines.'])}const state=['bad','warn','ok'].find(v=>rows.some(([a])=>a===v))||''
-for(const [v,t] of rows)if(v==='bad'||v==='warn')(v==='bad'?gaps:checks).push(s.name+' · '+t)
-return {title:names[j],state,raw:rows,rows:rows.map(([v,t])=>tags[v]+' - '+t)}
-})
-return {name:s.name,campus:s.full,sections,links:s.sources.filter((_,n)=>biz||(n!==2&&!((s.id==='uva'||s.id==='odu')&&n===3))).map(([label,u])=>({label,url:'https://'+u}))}
-})
-const today=new Date(),localDay=new Date(today-today.getTimezoneOffset()*60000).toISOString().slice(0,10)
-const dates=selected.map(s=>cutoff(s,d)).sort((a,b)=>(a.iso||'9999').localeCompare(b.iso||'9999'))
-const past=dates.filter(x=>x.iso&&x.iso<localDay).map(x=>x.name).join(', ')
-const actions=[...(past?[past+' · Published dates have passed. Ask about availability before applying.']:[]),...gaps,...checks,'Confirm deadlines and major availability for '+d.term+' '+d.year+' with each admissions office.','Request a written transfer evaluation and map remaining courses by semester.']
-const fmt=iso=>new Date(iso+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
-$('calendar').innerHTML='<div class=line><h2>Application dates</h2><button id=exportDates>Download calendar ↓</button></div><p>'+(dates[0].provisional?'Projected from current dates. Confirm your cycle before relying on these reminders.':'Check program exceptions and supporting documents separately. Select a school to verify its date.')+'</p>'+dates.map(x=>'<div class=deadline><a target=_blank rel=noopener href="'+x.link+'">'+x.name+' ↗</a><time>'+(x.iso?fmt(x.iso)+(x.iso<localDay?' · Passed':''):'Confirm date')+'</time><small>'+x.detail+'</small></div>').join('')
-$('exportDates').onclick=()=>{
-const stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z'
-const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Vela//Transfer Planner//EN',...dates.filter(x=>x.iso&&x.iso>=localDay).flatMap(x=>['BEGIN:VEVENT','UID:'+x.name.replace(/[^A-Za-z]/g,'')+x.iso+'@vela.local','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+x.iso.replaceAll('-',''),'SUMMARY:'+(x.provisional?'Verify date - ':'')+x.name+' transfer application - '+x.cycle,'URL:'+x.link,'END:VEVENT']),'END:VCALENDAR']
-const url=URL.createObjectURL(new Blob([lines.map(l=>l.replace(/(.{72})(?=.)/g,'$1\r\n ')).join('\r\n')+'\r\n'],{type:'text/calendar'})),a=document.createElement('a');a.href=url;a.download='Vela-'+d.term+'-'+d.year+'.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
-$('exportDates').disabled=dates.every(x=>!x.iso||x.iso<localDay)
-const lead=blank?'Build a transfer plan':gaps.length?gaps.length+' planning '+(gaps.length===1?'gap':'gaps')+' to address':checks.length?'Verify the remaining details':'No gaps in these checks'
-$('brief').innerHTML='<small>'+d.term+' '+d.year+' &nbsp; / &nbsp; '+d.track+'</small><h1>'+lead+'</h1><p>'+(blank?'Enter the academic history and intended timeline.':past?past+' · Check late application options.':[d.gpa!=null?d.gpa+' GPA':null,d.att!=null?d.att+' attempted credits':null,d.terms?d.terms+' semesters planned':null,checks.length+' to verify'].filter(Boolean).join(' &nbsp;·&nbsp; '))+'</p>'
-const schoolHead=(name,i)=>'<div class=school style="--ink:'+selected[i].ink+'"><span aria-hidden=true>'+selected[i].abbr+'</span><div><h3>'+name+'</h3><small>'+(biz?selected[i].program:selected[i].full.split(' · ')[1]||'University review')+'</small></div></div>'
-$('sources').innerHTML=models.map(({name,links},i)=>'<article>'+schoolHead(name,i)+'<div class=pad><small>Checked '+date+'</small>'+links.map(l=>'<a rel=noopener target=_blank href="'+l.url+'">'+l.label+' ↗</a>').join('')+'</div></article>').join('')
-$('cards').innerHTML=models.map(({name,sections},i)=>{
-const all=sections.flatMap(g=>g.raw),issue=all.find(r=>r[0]==='bad')||all.find(r=>r[0]==='warn')
-let next=issue?.[1]||'Confirm remaining major and degree requirements.'
-if(next.includes('McIntire')&&next.includes('short')&&next.includes('semester'))next='Allow '+(6-d.terms)+' more semester'+(d.terms===5?'':'s')+' for McIntire’s three-year sequence.'
-if(next.includes('ACIS 2115')&&issue[0]==='bad')next='Plan ACIS 2115 or confirm an approved accounting equivalent before transfer.'
-return '<article>'+schoolHead(name,i)+sections.map(({title,state,raw},j)=>{
-const id='sec'+i+j
-return '<details id="'+id+'" '+(expanded||open.has(id)?'open':'')+'><summary>'+title+'<b class="'+state+'">'+(j===1&&!biz?'Not assessed':state==='ok'&&j===2?'Minimum met':tags[state])+'</b></summary>'+raw.map(([v,t])=>'<p><i class="'+v+'">'+icons[v]+'</i>'+t+'</p>').join('')+'</details>'}).join('')+'<div class=focus><small>NEXT STEP</small>'+next+'</div></article>'}).join('')
-const label=selected.map(s=>s.abbr).join('/')+' · '+d.term+' '+d.year+' · '+d.track+' · '+(d.terms||'?')+' semesters × '+(d.load||'?')+' credits'
-const baselineData={label,gaps,checks,capacity:cap(d)}
-const delta=base&&cap(d)!=null&&base.capacity!=null?cap(d)-base.capacity:null
-const change=base?[...base.gaps.filter(g=>!gaps.includes(g)&&selected.some(s=>g.startsWith(s.name+' · '))).map(g=>'No longer flagged: '+g),...gaps.filter(g=>!base.gaps.includes(g)).map(g=>'New finding: '+g)]:[]
-$('scenario').innerHTML=blank?'Complete the profile to compare timelines.':'<div><h3>'+(base?'Compare with pinned plan':'What if the timeline changes?')+'</h3><p>'+(base?'Pinned · '+escapeText(base.label)+' · '+base.gaps.length+(base.gaps.length===1?' gap':' gaps')+'<br>Current · '+label+' · '+gaps.length+(gaps.length===1?' gap':' gaps'):'Pin this plan, then adjust the entry term, coursework or semester load to see which gaps change.')+'</p>'+(delta?'<p><strong>'+Math.abs(delta)+' '+(delta>0?'more':'fewer')+' planned credits after transfer</strong></p>':'')+(base?(change.length?change.map(s=>'<p>'+escapeText(s)+'</p>').join(''):'<small>No change in flagged gaps.</small>'):'')+'</div><button id=pin>'+(base?'Unpin plan':'Pin current plan')+'</button>'+(base?'<button id=adjust>Adjust timeline →</button>':'')
-if(!blank)$('pin').onclick=()=>{base=base?null:baselineData;dirty=true;render()}
-if(base&&!blank)$('adjust').onclick=()=>{show('profile');$('group3').open=true;$('terms').focus()}
-$('tasks').replaceChildren()
-function instruction(a){
-if(a.includes('McIntire')&&a.includes('semesters')&&a.includes('short'))return 'UVA · Discuss extending the plan to six semesters for Commerce.'
-if(a.includes('ACIS 2115')&&a.includes('not met'))return 'Virginia Tech · Confirm a path to ACIS 2115 before transfer, including VCCS ACC 211 if applicable.'
-if(a.endsWith(' — confirm.'))return 'Verify with '+a.replace(' · ', ' — ').replace(' — confirm.','.')
-return a
+/* Transfer planner. Rules and estimates live in rules.js, shared helpers in ui.js. */
+const $ = id => document.getElementById(id)
+const form = $('f')
+
+/* ---------- Questions ---------- */
+// type: 'number' (max, step), 'choice' (Yes / No / Unknown), or a list of [value, label] pairs.
+// for lists the schools that use an answer. Without it, a question applies everywhere.
+// spring limits a question to spring entry. Everything in the courses step is business only.
+const steps = [
+  { id: 'goal', title: 'Your goal', hint: 'When you want to start and how long you’d like it to take.', fields: [
+    { id: 'term', label: 'Start term', type: [['Fall', 'Fall'], ['Spring', 'Spring']] },
+    { id: 'year', label: 'Start year', type: [['2027', '2027'], ['2028', '2028'], ['2029', '2029']] },
+    { id: 'track', label: 'What will you study?', type: [['University only', 'Another major'], ['Business', 'Business']], hint: 'Vela reviews business programs in detail. For other majors it checks university rules only.' },
+    { id: 'terms', label: 'Semesters you hope to need after transferring', type: 'number', max: 40, min: 1, step: 1, hint: 'Count fall and spring. Two years is 4.' },
+    { id: 'load', label: 'Credits per semester', type: 'number', max: 40, min: 1, step: .01, hint: '15 a semester is 30 a year.' }
+  ] },
+  { id: 'credits', title: 'Credits and GPA', hint: 'Use semester credits. Leave anything you’re unsure of blank and Vela will flag it.', fields: [
+    { id: 'bring', label: 'Total credits you’ll have when you transfer', type: 'number', max: 1000, step: .01, hint: 'Everything: AP, IB, dual enrollment and classes in progress.' },
+    { id: 'att', label: 'Credits attempted since high school', type: 'number', max: 1000, step: .01, hint: 'Include classes in progress. Leave out AP, IB and dual enrollment.' },
+    { id: 'gpa', label: 'College GPA', type: 'number', max: 4, step: .01, hint: 'All colleges combined, on a 4.0 scale.' },
+    { id: 'earned', label: 'Credits completed since high school', type: 'number', max: 1000, step: .01, for: ['gmu', 'vcu', 'odu', 'rutgers'], hint: 'Final grades only. Leave out military credit.' },
+    { id: 'uva', label: 'Credits UVA would accept', type: 'number', max: 1000, step: .01, for: ['uva'], hint: 'Taken after high school, finished or in progress.' },
+    { id: 'months', label: 'Months from high school graduation to your start date', type: 'number', max: 600, step: 1, for: ['uva'], hint: 'June 2026 to August 2027 is 14.' },
+    { id: 'fallCredits', label: 'Credits UVA would accept by the end of fall', type: 'number', max: 1000, step: .01, spring: true, for: ['uva'] },
+    { id: 'two', label: 'Community college credits you want Virginia Tech to count', type: 'number', max: 1000, step: .01, for: ['vt'] },
+    { id: 'total', label: 'Credits in your Virginia Tech degree', type: 'number', max: 500, min: 1, step: .01, for: ['vt'], hint: 'Listed on your major’s checksheet.' },
+    { id: 'umdCredits', label: 'Credits completed at a regionally accredited college', type: 'number', max: 1000, step: .01, for: ['umd'], hint: 'After high school only.' },
+    { id: 'ruCredits', label: 'Credits with final grades when you apply', type: 'number', max: 1000, step: .01, for: ['rutgers'], hint: 'After high school only.' },
+    { id: 'psuTerms', label: 'Full-time semesters finished before you start', type: 'number', max: 80, step: 1, for: ['psu'] }
+  ] },
+  { id: 'history', title: 'College record', hint: 'Good standing means no suspension, dismissal or conduct hold.', fields: [
+    { id: 'attended', label: 'Have you taken college classes since high school?', type: 'choice' },
+    { id: 'degree', label: 'Do you already have a bachelor’s degree?', type: 'choice' },
+    { id: 'standing', label: 'Are you in good standing at every college you’ve attended?', type: 'choice', for: ['uva', 'vcu'] },
+    { id: 'recent', label: 'Are you in good standing at your latest college?', type: 'choice', for: ['vt'] },
+    { id: 'returnable', label: 'Could you go back to your last full-time college if you wanted to?', type: 'choice', for: ['wm'] },
+    { id: 'first', label: 'Will you apply during your first semester of college?', type: 'choice', spring: true, for: ['uva', 'vt'] }
+  ] },
+  { id: 'courses', title: 'Business courses', hint: 'Answer Yes only if the school has confirmed the course counts.', fields: [
+    { id: 'writing', label: 'First-year writing', type: 'choice', for: ['uva'] },
+    { id: 'micro', label: 'Microeconomics', type: 'choice', for: ['uva'] },
+    { id: 'intro', label: 'Introduction to Business', type: 'choice', for: ['uva'] },
+    { id: 'calc', label: 'A calculus-based math course', type: 'choice', for: ['vt'] },
+    { id: 'econ', label: 'Micro or macroeconomics (ECON 2005 or 2006)', type: 'choice', for: ['vt'] },
+    { id: 'acct', label: 'Accounting (ACIS 2115)', type: 'choice', for: ['vt'] },
+    { id: 'smithCredits', label: 'Total credits by the end of the semester you apply', type: 'number', max: 1000, step: .01, for: ['umd'] },
+    { id: 'smithCourses', label: 'Accounting, statistics and calculus, each at C− or higher', type: 'choice', for: ['umd'] },
+    { id: 'ruMath', label: 'Four-credit precalculus', type: 'choice', for: ['rutgers'] },
+    { id: 'ruCore', label: 'How many of these will you finish by the end of spring?', type: 'number', max: 4, step: 1, for: ['rutgers'], hint: 'Microeconomics, macroeconomics, calculus I, business statistics.' }
+  ] }
+]
+for (const f of steps.at(-1).fields) f.business = true
+const fields = steps.flatMap(s => s.fields)
+const field = Object.fromEntries(fields.map(f => [f.id, f]))
+const goalFields = ['term', 'year', 'track']
+const answered = v => v != null && v !== 'Unknown'
+
+function get(id) {
+  const f = field[id]
+  if (f.type === 'number') return $(id).value === '' ? null : +$(id).value
+  if (f.type === 'choice') return form.querySelector('[name=' + id + ']:checked')?.value ?? 'Unknown'
+  return $(id).value
 }
-const token=a=>[d.term,d.year,d.track,a].join('|')
-const filter=$('filterSchool'),statusFilter=$('filterStatus'),previous=filter.value
-filter.replaceChildren(new Option('All schools',''),...selected.map(s=>new Option(s.name,s.name)))
-if(selected.some(s=>s.name===previous))filter.value=previous
-function refine(){
-let shown=0
-Array.from($('tasks').children).forEach((row,i)=>{
-const a=actions[i],reviewed=done.has(token(a)),state=statusFilter.value
-row.hidden=!!((filter.value&&!a.startsWith(filter.value+' · '))||(state==='Open tasks'&&reviewed)||(state==='Reviewed'&&!reviewed)||(state==='Gaps'&&!gaps.includes(a)))
-if(!row.hidden)shown++
-})
-$('shown').textContent=blank?'':shown?shown+(shown===1?' matching task':' matching tasks'):'No matching tasks. Try another filter.'
+function set(id, value) {
+  const f = field[id]
+  if (f.type === 'choice') {
+    for (const r of form.querySelectorAll('[name=' + id + ']')) r.checked = r.value === (value || 'Unknown')
+  } else if (Array.isArray(f.type)) $(id).value = f.type.some(([v]) => v === String(value)) ? value : f.type[0][0]
+  else $(id).value = value ?? ''
 }
-filter.onchange=statusFilter.onchange=refine
-function progress(){refine();const n=actions.filter(a=>done.has(token(a))).length;$('count').textContent=blank?'':n+' of '+actions.length+' reviewed';$('badge').textContent=blank?'':actions.length-n}
-if(blank)$('tasks').textContent='Your review items will appear here.'
-else actions.forEach((a,i)=>{
-const id=token(a),row=document.createElement('div'),l=document.createElement('label'),c=document.createElement('input'),who=document.createElement('select'),when=document.createElement('input')
-row.className='task';c.type='checkbox';c.checked=done.has(id)
-who.innerHTML='<option>Counselor</option><option>Student</option><option>Family</option>';who.value=assignments[id]?.owner||(/syllabus|coursework|ACIS|writing/i.test(a)?'Student':'Counselor')
-when.type='date';when.value=assignments[id]?.due||'';who.setAttribute('aria-label','Owner for task '+(i+1));when.setAttribute('aria-label','Due date for task '+(i+1))
-c.onchange=()=>{c.checked?done.add(id):done.delete(id);dirty=true;progress();$('status').textContent='Unsaved changes';$('notice').textContent='Review recorded. The underlying policy check still applies.'}
-who.onchange=when.onchange=()=>{assignments[id]={owner:who.value,due:when.value};dirty=true;$('status').textContent='Unsaved changes';$('notice').textContent='Save the case to keep assignments.'}
-l.append(c,instruction(a));row.append(l,who,when);$('tasks').append(row)
-})
-progress()
-const ordered=[...actions].sort((a,b)=>{
-const priority=a=>gaps.includes(a)||a.includes('Published dates have passed')?0:assignments[token(a)]?.due?1:2
-return priority(a)-priority(b)||(assignments[token(a)]?.due||'9999').localeCompare(assignments[token(b)]?.due||'9999')
-})
-const priorities=ordered.slice(0,4).map(a=>{const item=assignments[token(a)];return [item?.owner||(/syllabus|coursework|ACIS|writing/i.test(a)?'Student':'Counselor'),item?.due,a].filter(Boolean).join(' · ')})
-model={dates,brand:$('brand').value,followup:$('followup').value,title:'Transfer strategy',subtitle:['Sources checked '+date,sample,code||'Anonymous',d.term+' '+d.year,d.track,checks.length?'Review pending':''].filter(Boolean).join(' | '),date:new Date().toLocaleDateString('en-US'),profile:Object.entries(fields).slice(3,22).filter(([k])=>relevant(k)).map(([k,[l]])=>l+' — '+(d[k]??'Unknown')),actions:priorities,remaining:Math.max(actions.length-4,0),schools:models,notes:$('notes').value}
+const values = () => Object.fromEntries(fields.map(f => [f.id, get(f.id)]))
+
+/* Which questions matter for the chosen schools, major and term. */
+function relevance(d, picks) {
+  return id => {
+    const f = field[id]
+    return (!f.for || f.for.some(s => picks.includes(s))) && (!f.spring || d.term === 'Spring') && (!f.business || d.track === 'Business')
+  }
 }
-function loadCase({data,picks:ids,mode='',notes='',reviewed=[],extra={},tasks={},baseline=null}){
-form.reset();$('filterStatus').selectedIndex=0;$('filterSchool').selectedIndex=0;picks=ids||initial.slice();$('picker').open=!data.track&&!ids;for(const k of ['private','brand','followup'])$(k).value=extra[k]??(k==='brand'?activeProfile.brand||'':'');assignments=tasks;base=baseline;expanded=false;$('expand').textContent='Show all checks';$('cards').replaceChildren();for(let [k,v] of Object.entries(data))if(k in fields||k==='code')$(k).value=v??''
-$('notes').value=notes;sample=mode;done=new Set(reviewed);dirty=false;show(data.track?'compare':'profile');$('notice').textContent='';render()
+
+/* ---------- State ---------- */
+const originalPicks = ['uva', 'vt', 'wm'] // Plans saved before school selection existed.
+let picks = [], step = 0, page = 'details'
+let sample = '', savedAs = '', dirty = false
+let toggled = new Map() // Sections opened or closed by hand. Otherwise sections with gaps start open.
+let assignments = {}, done = new Set(), base = null, model = null
+
+const exampleData = { term: 'Fall', year: '2027', track: 'Business', terms: 4, load: 15, bring: 60, months: 15, att: 32, uva: 30, gpa: 3.35, standing: 'Yes', recent: 'Yes', returnable: 'Yes', attended: 'Yes', degree: 'No', total: 120, two: 30, writing: 'Yes', micro: 'Yes', calc: 'Yes', econ: 'Yes', acct: 'No', code: 'VA-102' }
+
+/* ---------- Build the form ---------- */
+function question(f) {
+  const hint = f.hint && h('small', { id: f.id + '-hint' }, f.hint)
+  const tag = f.for && [' ', h('span', { class: 'for', id: f.id + '-for' })]
+  const described = f.hint ? f.id + '-hint' : null
+  if (f.type === 'choice') return h('fieldset', { class: 'q choice', id: 'wrap-' + f.id, 'aria-describedby': described },
+    h('legend', {}, f.label, tag), hint,
+    h('div', { class: 'segments' }, [['Yes', 'Yes'], ['No', 'No'], ['Unknown', 'Not sure']].map(([v, text]) =>
+      h('label', {}, h('input', { type: 'radio', name: f.id, value: v, checked: v === 'Unknown' }), h('span', {}, text)))))
+  return h('div', { class: 'q', id: 'wrap-' + f.id },
+    h('label', { for: f.id }, f.label, tag), hint,
+    Array.isArray(f.type)
+      ? h('select', { id: f.id, 'aria-describedby': described }, f.type.map(([v, text]) => h('option', { value: v }, text)))
+      : h('input', { id: f.id, type: 'number', inputmode: f.step === 1 ? 'numeric' : 'decimal', min: f.min ?? 0, max: f.max, step: f.step, 'aria-describedby': described }))
 }
-function replaceCase(x){if(!dirty||confirm('Discard unsaved changes?')){loadCase(x);$('modal').close()}}
-$('demo').onclick=()=>replaceCase({data:demoData,mode:'Example'})
-$('clearAll').onclick=()=>replaceCase({data:{}})
-form.oninput=()=>{dirty=true;if(sample)sample='Edited example';$('notice').textContent='';render()}
-form.onsubmit=e=>e.preventDefault()
-const finish=document.createElement('button');finish.type='button';finish.className='primary end';finish.textContent='See my comparison →';finish.onclick=()=>{show('compare');$('picker').open=false;$('compare').scrollIntoView()};form.append(finish)
-for(const id of ['notes','brand','private','followup'])$(id).oninput=()=>{dirty=true;$('notice').textContent='';render()}
-$('expand').onclick=()=>{expanded=!expanded;document.querySelectorAll('#cards details').forEach(x=>x.open=expanded);$('expand').textContent=expanded?'Collapse all':'Show all checks'}
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
-const key=caseKey
-function records(){return JSON.parse(localStorage.getItem(key)||'[]')}
-$('save').onclick=()=>{let code=$('code').value;if(!code){code='Plan-'+crypto.randomUUID().slice(0,8);$('code').value=code}
-try{let all=records();if(all.some(x=>x.data.code===code)&&!confirm('Overwrite saved case '+code+'?'))return
-localStorage.setItem(key,JSON.stringify([{picks,data:{...values(),code},notes:$('notes').value,mode:sample,reviewed:[...done],tasks:assignments,baseline:base,extra:{private:$('private').value,brand:$('brand').value,followup:$('followup').value}},...all.filter(x=>x.data.code!==code)]));dirty=false;render();$('notice').textContent='Saved on this browser. Change the code to save a second scenario.'}catch{$('notice').textContent='Browser storage unavailable. Download your PDF instead.'}}
-$('library').onclick=()=>{let list=$('list');list.replaceChildren();try{let all=records();if(!all.length)list.textContent='No cases saved yet.'
-all.sort((a,b)=>(a.extra?.followup||'9999').localeCompare(b.extra?.followup||'9999')).forEach(x=>{let row=document.createElement('div'),btn=document.createElement('button'),del=document.createElement('button');row.className='case';btn.textContent=[x.mode,x.data.code,x.data.term,x.data.year,x.extra?.followup?'Meet '+x.extra.followup:''].filter(Boolean).join(' · ');btn.onclick=()=>replaceCase(x);del.textContent='Delete';del.onclick=()=>{if(confirm('Delete saved copy of '+x.data.code+'?')){localStorage.setItem(key,JSON.stringify(all.filter(y=>y!==x)));$('library').click()}};row.append(btn,del);list.append(row)})}catch{list.textContent='Browser storage unavailable.'}$('modal').showModal()}
-$('closeModal').onclick=()=>$('modal').close()
-$('report').onclick=()=>{render();if(!model||$('report').disabled)return;$('downloadNote').textContent='Report content preview. Private notes are excluded.'
-if(window.reportURL)URL.revokeObjectURL(window.reportURL);const url=window.reportURL=URL.createObjectURL(new Blob([makePDF(model)],{type:'application/pdf'}))
-$('pdfLink').href=url;$('pdfLink').download='Vela-'+($('code').value||'audit')+'.pdf'
-const frame=$('previewFrame');frame.replaceChildren()
-function line(tag,t,url){const n=document.createElement(tag);n.textContent=t;if(url){n.href=url;n.target='_blank';n.rel='noopener'}frame.append(n)}
-line('h2',model.brand||'Transfer strategy');line('small',model.subtitle);if(model.followup)line('p','Next meeting · '+model.followup);line('h3','Meeting priorities');model.actions.forEach((a,i)=>line('p',(i+1)+'. '+a))
-if(model.remaining)line('small',model.remaining+' more items in the action plan. All checks appear below.');if(model.notes){line('h3','Advising notes');line('p',model.notes)}
-line('h3','Academic profile');model.profile.forEach(a=>line('p',a))
-model.schools.forEach(s=>{line('h2',s.campus||s.name);s.sections.forEach(g=>{line('h3',g.title);g.rows.forEach(r=>line('p',r))});s.links.forEach(l=>line('a',l.label+' ↗',l.url))})
-frame.scrollTop=0;$('pdfModal').showModal()}
-$('dismiss').onclick=()=>$('pdfModal').close()
-$('pdfLink').onclick=()=>{$('downloadNote').textContent='Check Downloads for '+$('pdfLink').download+'. If your in-app browser blocks downloads, use Chrome.'}
-const query=new URLSearchParams(location.search)
-if(query.has('case')){
-const saved=localRead(key,[]).find(c=>c.data.code===query.get('case'))
-loadCase(saved||{data:{}})
-if(!saved)$('notice').textContent='That case is unavailable in this profile. Check My workspace.'
-}else if(query.has('new')){const id=query.get('school');loadCase({data:{},picks:schools.some(s=>s.id===id)?[id]:undefined})}
-else loadCase({data:demoData,mode:'Example'})
-window.addEventListener('pageshow',e=>{if(e.persisted&&selectedProfile().id!==activeProfile.id)location.reload()})
+const panels = [
+  h('fieldset', { class: 'step', id: 'step-schools' },
+    h('legend', {}, 'Which schools are you considering?'), h('p', {}, 'Pick at least one. You can change this any time.'),
+    h('div', { class: 'school-picks' }, schools.map(s => h('label', { class: 'pick' },
+      h('input', { type: 'checkbox', name: 'school', value: s.id }), crest(s),
+      h('span', {}, h('strong', {}, s.full.split(' · ')[0]), h('small', {}, s.program))))),
+    h('p', { class: 'actions' }, h('button', { type: 'button', class: 'link', id: 'allSchools' }, 'Select all ten'))),
+  ...steps.map(s => h('div', { class: 'step', id: 'step-' + s.id }, h('h2', { tabindex: '-1' }, s.title), h('p', {}, s.hint),
+    h('div', { class: 'questions' }, s.fields.filter(f => !f.for).map(question)),
+    s.fields.some(f => f.for) && h('div', { class: 'specific' }, s.id === 'courses' ? null : h('h3', {}, 'For specific schools'),
+      h('div', { class: 'questions' }, s.fields.filter(f => f.for).map(question)))))
+]
+const titles = ['Schools', ...steps.map(s => s.title)]
+const back = h('button', { type: 'button', onclick: () => go(-1) }, 'Back')
+const next = h('button', { type: 'button', class: 'primary', onclick: () => go(1) }, 'Next')
+const skip = h('button', { type: 'button', class: 'link', onclick: () => show('results', true) }, 'Skip to results')
+$('steps').append(...panels, h('div', { class: 'step-actions' }, back, next, skip))
+const stepButtons = titles.map((t, i) => h('button', { type: 'button', onclick: () => openStep(i, true) }, h('span', {}, t), h('small', {})))
+$('stepNav').append(...stepButtons.map(b => h('li', {}, b)))
+
+function openSteps() { return panels.map((_, i) => i).filter(i => !stepButtons[i].parentElement.hidden) }
+function openStep(i, focus) {
+  step = i
+  panels.forEach((p, n) => { p.hidden = n !== i })
+  stepButtons.forEach((b, n) => n === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'))
+  const list = openSteps(), last = list.at(-1) === i
+  back.hidden = i === 0
+  next.textContent = last ? 'See results' : 'Next: ' + titles[list[list.indexOf(i) + 1]]
+  skip.hidden = last || !hasAnswers()
+  next.disabled = !picks.length
+  if (focus) {
+    const heading = panels[i].querySelector('h2, legend')
+    heading.tabIndex = -1; heading.focus({ preventScroll: true })
+    if (form.getBoundingClientRect().top < 0) form.scrollIntoView()
+  }
+}
+function go(by) {
+  const list = openSteps(), to = list[list.indexOf(step) + by]
+  if (to == null) show('results', true)
+  else openStep(to, true)
+}
+function hasAnswers() {
+  const d = values(), on = relevance(d, picks)
+  return picks.length > 0 && fields.some(f => !goalFields.includes(f.id) && on(f.id) && answered(d[f.id]))
+}
+
+/* ---------- Tabs ---------- */
+const tabs = [...document.querySelectorAll('[data-page]')]
+function show(name, top) {
+  page = name
+  for (const t of tabs) {
+    const on = t.dataset.page === name
+    t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1
+    $(t.dataset.page).hidden = !on
+  }
+  if (top && $('main').getBoundingClientRect().top < 0) $('main').scrollIntoView()
+}
+tabs.forEach((t, i) => {
+  t.onclick = () => show(t.dataset.page)
+  t.onkeydown = e => {
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]
+    if (to == null) return
+    e.preventDefault()
+    const target = tabs[(to + tabs.length) % tabs.length]
+    show(target.dataset.page); target.focus()
+  }
+})
+
+/* ---------- Messages ---------- */
+function say(text) { $('notice').textContent = text; $('notice').hidden = !text }
+function problem(d, on) {
+  const code = $('code').value
+  if (code && !/^[\w -]+$/.test(code)) return 'Plan names can use letters, numbers, spaces, hyphens and underscores.'
+  for (const f of fields) {
+    if (f.type !== 'number' || !on(f.id)) continue
+    const bad = !$(f.id).validity.valid
+    $(f.id).setAttribute('aria-invalid', bad)
+    if (bad) return f.label + ': enter ' + (f.step === 1 ? 'a whole number' : 'a number') + ' from ' + $(f.id).min + ' to ' + $(f.id).max + '.'
+  }
+  for (const id of ['earned', 'uva', 'umdCredits', 'two', 'fallCredits']) if (on(id) && d.att != null && d[id] > d.att)
+    return field[id].label + ' can’t be higher than the ' + d.att + ' credits you’ve attempted.'
+  if (d.attended === 'No' && ['att', 'earned', 'uva', 'fallCredits'].some(id => on(id) && d[id] > 0)) return 'You entered college credits but said you haven’t taken classes since high school. Change one of them.'
+  if (on('standing') && on('recent') && d.standing === 'Yes' && d.recent === 'No') return 'You said you’re in good standing everywhere, but not at your latest college. Change one of them.'
+  return ''
+}
+function showStatus() {
+  $('status').textContent = [activeProfile.id === 'default' ? '' : activeProfile.label, sample === 'Example' ? 'Example plan' : sample, dirty ? 'Unsaved changes' : savedAs ? 'Saved' : ''].filter(Boolean).join(' · ')
+}
+function touch(message = '') { dirty = true; say(message); showStatus() }
+
+/* ---------- Compute the plan ---------- */
+const sections = [['r', 'Getting in'], ['p', 'Business program'], ['g', 'Finishing']]
+const tagText = { bad: 'Gap', warn: 'Verify', ok: 'Met', '': 'Info' }
+const worst = rows => ['bad', 'warn', 'ok'].find(k => rows.some(([v]) => v === k)) || ''
+const planLabel = d => d.term + ' ' + d.year + ' · ' + (d.track === 'Business' ? 'Business' : 'Another major')
+
+function compute() {
+  const d = values(), on = relevance(d, picks), biz = d.track === 'Business'
+  const issue = problem(d, on)
+  for (const f of fields) if (!on(f.id)) d[f.id] = null
+  const chosen = schools.filter(s => picks.includes(s.id))
+  const plans = chosen.map(s => {
+    const audited = audit(s, d)
+    return { school: s, ...estimate(s, d), deadline: cutoff(s, d),
+      groups: sections.map(([k, title]) => ({ key: k, title, rows: audited[k], state: k === 'p' && !biz ? '' : worst(audited[k]) })),
+      links: s.sources.filter((_, n) => biz || (n !== 2 && !((s.id === 'uva' || s.id === 'odu') && n === 3))).map(([label, u]) => ({ label, url: 'https://' + u })) }
+  })
+  const gaps = [], checks = []
+  for (const p of plans) for (const g of p.groups) for (const [v, t] of g.rows) {
+    if (v === 'bad') gaps.push({ school: p.school.name, text: t, state: 'bad' })
+    if (v === 'warn') checks.push({ school: p.school.name, text: t, state: t.startsWith('Enter ') ? 'fill' : 'warn' })
+  }
+  const dates = plans.map(p => p.deadline).sort((a, b) => (a.iso || '9999').localeCompare(b.iso || '9999'))
+  const passed = dates.filter(x => x.iso && x.iso < today())
+  return { d, on, biz, issue, plans, gaps, checks, dates, passed, blank: !hasAnswers() }
+}
+
+const schoolNames = f => schools.filter(s => f.for.includes(s.id) && picks.includes(s.id)).map(s => s.name).join(', ')
+
+/* rules.js writes "16 / 12 months since high school". Show that as a sentence.
+   The original text stays the key for saved to-do items. */
+function phrase(t) {
+  const m = t.match(/^([\d.]+) \/ ([\d.]+) (.+?)(?: \([\d.]+ short\))?\.$/)
+  if (!m) return t
+  return m[3].includes('allowed') ? m[1] + ' of the ' + m[2] + ' ' + m[3] + '.' : m[3][0].toUpperCase() + m[3].slice(1) + ': ' + m[1] + ' (need ' + m[2] + ').'
+}
+/* Plain wording for the to-do list. */
+function instruction(a) {
+  if (a.text.includes('McIntire') && a.text.includes('semesters') && a.text.includes('short')) return 'Plan six semesters for McIntire, or look at another major.'
+  if (a.text.includes('ACIS 2115') && a.text.includes('not met')) return 'Find a way to take ACIS 2115 before you transfer. ACC 211 is the VCCS match.'
+  if (a.text.endsWith(' — confirm.')) return 'Confirm: ' + a.text.replace(' — confirm.', '.')
+  if (a.text.endsWith(' — not met.')) return 'Not met: ' + a.text.replace(' — not met.', '.')
+  return phrase(a.text)
+}
+
+/* ---------- Results ---------- */
+function headline({ d, plans, gaps }) {
+  const n = plans.length, over = plans.filter(p => p.semesters != null && d.terms && p.semesters > d.terms)
+  const one = plans[0]?.school.name, span = plural(d.terms, 'semester')
+  if (!d.terms) return n === 1 && one ? 'How long would ' + one + ' take you?' : 'How long would each school take you?'
+  if (n === 1) return over.length
+    ? one + ' needs at least ' + (over[0].semesters - d.terms) + ' more ' + (over[0].semesters - d.terms === 1 ? 'semester' : 'semesters') + ' than you planned'
+    : plans[0].partial ? 'Add your credits to test this plan' : one + ' could fit your ' + d.terms + '-semester plan'
+  if (over.length === n) return (n === 2 ? 'Neither school fits a ' : 'None of these schools fit a ') + d.terms + '-semester plan'
+  if (plans.some(p => p.partial)) return 'Add your credits to test a ' + d.terms + '-semester plan'
+  return over.length ? n - over.length + ' of ' + n + ' schools could fit your ' + d.terms + '-semester plan' : (n === 2 ? 'Both schools' : 'All ' + n + ' schools') + ' could fit your ' + d.terms + '-semester plan'
+}
+function timeline({ d, plans }) {
+  const columns = Math.min(12, Math.max(4, d.terms || 0, ...plans.map(p => p.semesters || 0)))
+  const labels = Array.from({ length: columns }, (_, i) => termAfter(d, i + 1).replace(/^(\w)\w+ 20/, '$1'))
+  return h('div', { class: 'timeline' },
+    h('div', { class: 'tl-row tl-head', 'aria-hidden': 'true' }, h('span', {}, 'School'), h('div', { class: 'bar-cells', style: '--n:' + columns }, labels.map(l => h('span', {}, l))), h('span', {}, 'Earliest finish')),
+    h('ul', {}, plans.map(p => {
+      const extra = p.semesters != null && d.terms ? p.semesters - d.terms : null
+      return h('li', { class: 'tl-row' },
+        h('div', { class: 'tl-name' }, crest(p.school), h('div', {}, h('strong', {}, p.school.name), h('small', {}, p.why || 'Add the credits you’ll bring'))),
+        semesterBar(p.semesters, d.terms, columns),
+        h('div', { class: 'tl-end' }, h('strong', {}, p.finish || 'Unknown'),
+          p.partial && !(extra > 0) ? h('small', {}, 'Add your credits')
+            : extra == null ? h('small', {}, plural(p.semesters, 'semester'))
+              : extra > 0 ? h('small', { class: 'late' }, extra + ' more than planned')
+                : h('small', { class: 'fits' }, extra ? -extra + ' to spare' : 'Fits your plan')))
+    })),
+    h('div', { class: 'legend' }, d.terms ? [h('span', {}, h('i', { class: 'cell need' }), 'Needed'), h('span', {}, h('i', { class: 'cell over' }), 'Needed beyond your plan'), h('span', {}, h('i', { class: 'cell spare' }), 'Spare')] : null))
+}
+/* Quick controls edit the same answers as the form. */
+function controls() {
+  const stepper = (id, label) => {
+    const input = h('input', { type: 'number', id: 'x-' + id, inputmode: 'numeric', min: field[id].min ?? 0, max: field[id].max, step: 'any', placeholder: '–' })
+    const push = v => { $(id).value = v; changed(true) }
+    const nudge = by => { input.value = Math.min(field[id].max, Math.max(field[id].min ?? 0, (+input.value || 0) + by)); push(input.value) }
+    input.oninput = () => push(input.value)
+    return h('div', { class: 'stepper' }, h('label', { for: 'x-' + id }, label), h('div', {},
+      h('button', { type: 'button', 'aria-label': label + ': one less', onclick: () => nudge(-1) }, '−'), input,
+      h('button', { type: 'button', 'aria-label': label + ': one more', onclick: () => nudge(1) }, '+')))
+  }
+  const start = h('select', { id: 'x-start', onchange: e => { const [t, y] = e.target.value.split(' '); set('term', t); set('year', y); changed(true) } },
+    field.year.type.flatMap(([y]) => [['Spring', y], ['Fall', y]]).map(([t, y]) => h('option', { value: t + ' ' + y }, t + ' ' + y)))
+  return h('div', { class: 'controls', role: 'group', 'aria-label': 'Try a change' },
+    h('div', {}, h('label', { for: 'x-start' }, 'Start'), start), stepper('terms', 'Semesters planned'), stepper('load', 'Credits a semester'), stepper('bring', 'Credits you bring'))
+}
+const resultParts = { answer: h('div', {}), controls: controls(), chart: h('div', {}), pinned: h('div', { class: 'pinned' }), cards: h('div', { class: 'cards' }), dates: h('section', { class: 'box' }) }
+$('results').append(
+  h('div', { class: 'answer' }, resultParts.answer, resultParts.controls, resultParts.chart, resultParts.pinned),
+  h('h2', { class: 'gap-top' }, 'What each school needs'), resultParts.cards, resultParts.dates)
+
+function renderResults(plan) {
+  const { d, plans, gaps, checks, dates, passed, blank, biz } = plan
+  const nextDate = dates.find(x => x.iso && x.iso >= today())
+  const where = [...new Set(gaps.map(g => g.school))]
+  const facts = [plural(gaps.length, 'gap') + ' to fix' + (where.length && where.length <= 3 && plans.length > 1 ? ' (' + where.join(', ') + ')' : ''), plural(checks.length, 'detail') + ' to confirm']
+  resultParts.answer.replaceChildren(
+    h('p', { class: 'context' }, (sample === 'Example' ? 'Example student · ' : '') + planLabel(d)),
+    h('h1', {}, blank ? 'Start with the credits you’ll bring' : headline(plan)),
+    h('p', {}, blank ? 'Fill in the numbers below, or answer the full set of questions under Your details.' : facts.join(', ') + '.' + (nextDate ? ' Next deadline: ' + nextDate.name + ', ' + shortDate(nextDate.iso) + ' (' + countdown(nextDate.iso).toLowerCase() + ').' : '')),
+    passed.length && !blank ? h('p', { class: 'warnline' }, 'The published deadline has passed for ' + passed.map(x => x.name).join(', ') + '. Ask whether they still take applications.') : '')
+  $('x-start').value = d.term + ' ' + d.year
+  for (const id of ['terms', 'load', 'bring']) if (document.activeElement !== $('x-' + id)) $('x-' + id).value = $(id).value
+  resultParts.chart.replaceChildren(timeline(plan), h('p', { class: 'fine' }, 'Best case: it assumes every credit you bring counts' + (d.load ? '' : ' and you take 15 credits a semester') + '. Schools often accept fewer.'))
+
+  const summary = { label: picks.map(id => schools.find(s => s.id === id).abbr).join('/') + ' · ' + planLabel(d) + ' · ' + (d.terms || '?') + ' semesters × ' + (d.load || '?') + ' credits', gaps: gaps.map(g => g.school + ' · ' + g.text), checks: checks.map(g => g.school + ' · ' + g.text), capacity: cap(d) }
+  const list = (title, rows) => rows.length ? h('div', {}, h('h3', {}, title), h('ul', {}, rows.map(r => h('li', {}, r)))) : ''
+  const names = plans.map(p => p.school.name)
+  resultParts.pinned.replaceChildren(...(blank ? [] : base ? [
+    h('div', { class: 'line' }, h('p', {}, h('strong', {}, 'Compared with: '), base.label), h('button', { type: 'button', onclick: () => { base = null; touch(); render() } }, 'Stop comparing')),
+    list('Fixed', base.gaps.filter(g => !summary.gaps.includes(g) && names.some(n => g.startsWith(n + ' · ')))),
+    list('New gaps', summary.gaps.filter(g => !base.gaps.includes(g))),
+    summary.gaps.length === base.gaps.length && summary.gaps.every(g => base.gaps.includes(g)) ? h('p', { class: 'fine' }, 'Same gaps so far. Change a number above.') : ''
+  ] : [h('button', { type: 'button', class: 'link', onclick: () => { base = summary; touch('Remembered this version. Change a number to see which gaps open or close.'); render() } }, 'Remember this version and compare changes')]).filter(Boolean))
+
+  resultParts.cards.replaceChildren(...plans.map(p => h('article', { class: 'card' },
+    h('header', {}, crest(p.school), h('div', {}, h('h3', {}, p.school.name), h('small', {}, biz ? p.school.program : p.school.full.split(' · ')[1] || 'University rules'))),
+    p.groups.map(g => {
+      if (g.key === 'p' && !biz) return h('p', { class: 'skipped' }, 'Program rules aren’t checked for this major.')
+      const id = 'sec-' + p.school.id + '-' + g.key
+      return h('details', { id, open: toggled.get(id) ?? g.state === 'bad' },
+        h('summary', { onclick: e => toggled.set(id, !e.currentTarget.parentElement.open) }, h('span', {}, g.title), h('b', { class: 'tag ' + g.state }, tagText[g.state])),
+        h('ul', { class: 'checks' }, g.rows.map(([v, t]) => h('li', { class: v || 'info' }, h('span', { class: 'sr' }, tagText[v] + ': '), phrase(t)))))
+    }),
+    h('footer', {}, h('span', {}, 'Sources: '), p.links.map((l, i) => [i ? ', ' : '', outLink(l.label, l.url)])))))
+
+  resultParts.dates.replaceChildren(...dates.length ? [
+    h('div', { class: 'line' }, h('h2', {}, 'Application deadlines'), h('button', { type: 'button', disabled: !nextDate, onclick: () => download('Vela-' + d.term + '-' + d.year + '.ics', 'text/calendar', calendarFile(dates)) }, 'Add to calendar')),
+    h('p', { class: 'fine' }, dates[0].provisional ? 'These are projected from the 2027 dates. Schools haven’t confirmed ' + d.year + ' yet.' : 'The calendar file includes a reminder two weeks before each date.'),
+    h('ul', { class: 'deadlines' }, dates.map(x => h('li', {}, h('div', {}, h('strong', {}, x.name), h('small', {}, x.detail)),
+      h('div', { class: 'when' }, h('strong', {}, x.iso ? shortDate(x.iso) : 'Ask the school'), x.iso ? h('small', { class: daysUntil(x.iso) < 0 ? 'late' : daysUntil(x.iso) <= 30 ? 'soon' : '' }, countdown(x.iso)) : ''),
+      outLink('Check', x.link))))] : [])
+}
+
+/* ---------- To-do ---------- */
+const filters = { school: h('select', { 'aria-label': 'Filter by school' }), hide: h('input', { type: 'checkbox', id: 'hideDone' }) }
+const ownerFor = text => activeProfile.role !== 'Counselor' || /syllabus|coursework|ACIS|writing/i.test(text) ? 'Student' : 'Counselor'
+function renderTodo(plan, tasks) {
+  const { d, blank, plans } = plan, chosen = filters.school.value
+  filters.school.replaceChildren(new Option('All schools', ''), ...plans.map(p => new Option(p.school.name, p.school.name)))
+  if (plans.some(p => p.school.name === chosen)) filters.school.value = chosen
+  if (blank) return $('todo').replaceChildren(h('div', { class: 'empty' }, h('h2', {}, 'Your to-do list starts with your details'), h('p', {}, 'Answer a few questions and Vela lists what to fix and what to confirm with each school.'), h('p', { class: 'actions' }, h('button', { type: 'button', class: 'primary', onclick: () => show('details', true) }, 'Add your details'))))
+  const progress = h('p', { class: 'fine', role: 'status' }), meter = h('progress', { max: tasks.length, 'aria-label': 'Tasks done' })
+  const groups = [['bad', 'Fix first', 'These conflict with a published requirement or your timeline.'], ['warn', 'Confirm with the school', 'Vela can’t settle these. Ask, and get the answer in writing.'], ['fill', 'Missing from your details', 'Fill these in so Vela can finish checking.'], ['do', 'Before you apply', '']].map(([state, title, note]) => {
+    const rows = tasks.filter(t => t.state === state).map(t => {
+      const box = h('input', { type: 'checkbox', checked: done.has(t.id) }), who = h('select', { 'aria-label': 'Who does this' }, ['Student', 'Counselor', 'Family'].map(o => h('option', {}, o))), when = h('input', { type: 'date', 'aria-label': 'Due date' })
+      who.value = assignments[t.id]?.owner || ownerFor(t.text); when.value = assignments[t.id]?.due || ''
+      box.onchange = () => { box.checked ? done.add(t.id) : done.delete(t.id); touch(); refine(); buildModel(plan, tasks) }
+      who.onchange = when.onchange = () => { assignments[t.id] = { owner: who.value, due: when.value }; touch(); buildModel(plan, tasks) }
+      const row = h('li', { class: 'task' }, h('label', {}, box, h('span', {}, t.school ? h('strong', {}, t.school) : null, instruction(t))), who, when)
+      row.task = t
+      return row
+    })
+    return h('section', { class: 'box' }, h('h2', {}, title), note && h('p', { class: 'fine' }, note), h('ul', { class: 'tasks' }, rows))
+  })
+  const none = h('p', { class: 'empty', hidden: true }, 'Nothing left here. Clear the filters to see everything.')
+  function refine() {
+    let any = false
+    for (const g of groups) {
+      let shown = 0
+      for (const row of g.querySelectorAll('.task')) {
+        row.hidden = !!(filters.school.value && row.task.school !== filters.school.value) || filters.hide.checked && done.has(row.task.id)
+        row.classList.toggle('done', done.has(row.task.id)); if (!row.hidden) shown++
+      }
+      g.hidden = !shown; any ||= shown > 0
+    }
+    none.hidden = any
+    const n = tasks.filter(t => done.has(t.id)).length
+    progress.textContent = n + ' of ' + tasks.length + ' done'; meter.value = n
+    $('badge').textContent = tasks.length - n; $('badge').hidden = tasks.length === n
+  }
+  filters.school.onchange = filters.hide.onchange = refine
+  $('todo').replaceChildren(h('div', { class: 'todo-head' }, h('div', {}, progress, meter), h('div', { class: 'filters' }, filters.school, h('label', { class: 'check' }, filters.hide, ' ', h('span', {}, 'Hide finished')))), ...groups, none)
+  refine()
+}
+
+/* ---------- Report ---------- */
+function buildModel(plan, tasks) {
+  const { d, on, plans, checks, dates } = plan
+  const text = t => (t.school ? t.school + ' · ' : '') + phrase(t.text)
+  const rank = t => t.state === 'bad' || t.id.includes('Published dates have passed') ? 0 : assignments[t.id]?.due ? 1 : 2
+  const left = tasks.filter(t => !done.has(t.id)).sort((a, b) => rank(a) - rank(b) || (assignments[a.id]?.due || '9999').localeCompare(assignments[b.id]?.due || '9999'))
+  model = {
+    dates, brand: $('brand').value, followup: $('followup').value, title: 'Transfer plan', headline: headline(plan),
+    subtitle: [sample, $('code').value || 'Untitled plan', planLabel(d), 'Sources checked ' + shortDate(date)].filter(Boolean).join(' | '),
+    date: new Date().toLocaleDateString('en-US'),
+    profile: fields.filter(f => !goalFields.includes(f.id) && on(f.id)).map(f => (f.for ? schoolNames(f) + ' · ' : '') + f.label.replace(/\?$/, '') + ' — ' + (answered(d[f.id]) ? d[f.id] : 'Unknown')),
+    actions: left.slice(0, 4).map(t => [assignments[t.id]?.owner || ownerFor(t.text), assignments[t.id]?.due, text(t)].filter(Boolean).join(' · ')),
+    remaining: Math.max(left.length - 4, 0), notes: $('notes').value,
+    schools: plans.map(p => ({ name: p.school.name, campus: p.school.full, links: p.links, finish: p.finish, partial: p.partial, late: p.semesters != null && d.terms ? p.semesters - d.terms : null,
+      why: p.semesters == null ? '' : plural(p.semesters, 'semester') + ' at the earliest. ' + p.why + '.',
+      sections: p.groups.map(g => ({ title: g.title, state: g.state, raw: g.rows.map(([v, t]) => [v, phrase(t)]), rows: g.rows.map(([v, t]) => tagText[v] + ' - ' + phrase(t)) })) }))
+  }
+  renderPreview()
+}
+function renderPreview() {
+  $('pdf').disabled = !model
+  $('downloadNote').textContent = ''
+  if (!model) return $('preview').replaceChildren(h('p', { class: 'empty' }, 'Your report appears here once you’ve added your details.'))
+  const m = model
+  $('preview').replaceChildren(...[
+    m.brand && h('p', { class: 'brand' }, m.brand), h('h2', {}, m.headline), h('p', { class: 'fine' }, m.subtitle), m.followup && h('p', {}, 'Next meeting: ' + shortDate(m.followup)),
+    h('table', {}, h('thead', {}, h('tr', {}, ['School', 'Getting in', 'Program', 'Finishing', 'Earliest finish'].map(t => h('th', { scope: 'col' }, t)))),
+      h('tbody', {}, m.schools.map(s => h('tr', {}, h('th', { scope: 'row' }, s.name), s.sections.map(g => h('td', {}, g.state ? h('b', { class: 'tag ' + g.state }, tagText[g.state]) : '–')), h('td', {}, s.partial ? 'Credits needed' : s.finish))))),
+    h('h3', {}, 'Next steps'), m.actions.length ? h('ol', {}, m.actions.map(a => h('li', {}, a))) : h('p', {}, 'Everything on the list is done.'), m.remaining ? h('p', { class: 'fine' }, 'Plus ' + m.remaining + ' more in the to-do list.') : null,
+    m.notes && [h('h3', {}, 'Notes'), h('p', {}, m.notes)],
+    m.schools.map(s => [h('h3', {}, s.campus), s.why && h('p', { class: 'fine' }, s.why), h('ul', { class: 'checks' }, s.sections.flatMap(g => g.raw).map(([v, t]) => h('li', { class: v || 'info' }, h('span', { class: 'sr' }, tagText[v] + ': '), t)))])
+  ].flat(9).filter(Boolean))
+}
+$('pdf').onclick = () => {
+  if (!model) return
+  const name = 'Vela-' + ($('code').value.trim().replace(/\s+/g, '-') || 'plan') + '.pdf'
+  download(name, 'application/pdf', makePDF(model))
+  $('downloadNote').textContent = 'Saved as ' + name + ' in your downloads.'
+}
+
+/* ---------- Render ---------- */
+function render() {
+  const plan = compute(), { d, on, issue, blank, gaps, checks, passed } = plan
+  for (const f of fields) {
+    $('wrap-' + f.id).hidden = !on(f.id)
+    if (f.for) $(f.id + '-for').textContent = schoolNames(f)
+  }
+  for (const p of panels) for (const g of p.querySelectorAll('.specific')) g.hidden = !g.querySelector('.q:not([hidden])')
+  stepButtons.forEach((b, i) => {
+    const list = i ? steps[i - 1].fields.filter(f => on(f.id)) : []
+    b.parentElement.hidden = i > 0 && !list.length
+    const n = list.filter(f => answered(d[f.id])).length
+    b.lastChild.textContent = i ? n + ' of ' + list.length : picks.length ? picks.length + ' chosen' : 'Pick at least one'
+    b.classList.toggle('complete', i ? n === list.length : picks.length > 0)
+  })
+  for (const box of form.querySelectorAll('[name=school]')) box.checked = picks.includes(box.value)
+  $('allSchools').textContent = picks.length === schools.length ? 'Clear all' : 'Select all ten'
+  if (stepButtons[step].parentElement.hidden) step = 0
+  openStep(step)
+
+  $('error').textContent = issue; $('error').hidden = !issue
+  $('save').disabled = !!issue || blank
+  showStatus()
+  $('results').classList.toggle('stale', !!issue)
+  if (issue) { model = null; $('badge').hidden = true; renderPreview(); return }
+  renderResults(plan)
+
+  const scope = d.term + '|' + d.year + '|' + d.track + '|'
+  const extra = [passed.length && passed.map(x => x.name).join(', ') + ' · Published dates have passed. Ask about availability before applying.',
+    'Confirm deadlines and major availability for ' + d.term + ' ' + d.year + ' with each admissions office.', 'Request a written transfer evaluation and map remaining courses by semester.'].filter(Boolean)
+  const tasks = [...gaps, ...checks].map(t => ({ ...t, id: scope + t.school + ' · ' + t.text })).concat(extra.map(t => ({ text: t, state: 'do', id: scope + t })))
+  renderTodo(plan, tasks)
+  if (blank) { $('badge').hidden = true; model = null; renderPreview() } else buildModel(plan, tasks)
+}
+function changed(quick) {
+  dirty = true
+  if (sample === 'Example') sample = 'Edited example'
+  say('')
+  render()
+}
+
+/* ---------- Load, save ---------- */
+const storedPlans = () => JSON.parse(localStorage.getItem(caseKey) || '[]')
+function loadPlan({ data = {}, picks: ids, mode = '', notes = '', reviewed = [], extra = {}, tasks = {}, baseline = null }, saved) {
+  form.reset()
+  for (const f of fields) set(f.id, data[f.id])
+  $('code').value = data.code ?? ''
+  $('notes').value = notes
+  for (const k of ['private', 'followup']) $(k).value = extra[k] ?? ''
+  $('brand').value = extra.brand ?? activeProfile.brand ?? ''
+  picks = (ids || (data.track ? originalPicks : [])).filter(id => schools.some(s => s.id === id))
+  sample = mode; savedAs = saved ? data.code : ''; assignments = { ...tasks }; done = new Set(reviewed); base = baseline; dirty = false
+  toggled = new Map()
+  step = picks.length && !hasAnswers() ? 1 : 0
+  say('')
+  render()
+  show(hasAnswers() ? 'results' : 'details')
+}
+form.oninput = e => {
+  if (e.target.name === 'school') picks = schools.map(s => s.id).filter(id => form.querySelector('[name=school][value=' + id + ']').checked)
+  changed()
+}
+form.onsubmit = e => e.preventDefault()
+$('allSchools').onclick = () => { picks = picks.length === schools.length ? [] : schools.map(s => s.id); changed() }
+for (const id of ['code', 'notes', 'brand', 'private', 'followup']) $(id).oninput = () => { touch(); render() }
+$('save').onclick = () => {
+  const code = $('code').value.trim() || 'Plan-' + newId().slice(0, 6)
+  try {
+    const all = storedPlans()
+    if (code !== savedAs && all.some(x => x.data.code === code) && !confirm('You already have a plan called ' + code + '. Replace it?')) return
+    const plan = { picks, data: { ...values(), code }, notes: $('notes').value, mode: sample, reviewed: [...done], tasks: assignments, baseline: base, extra: { private: $('private').value, brand: $('brand').value, followup: $('followup').value } }
+    localStorage.setItem(caseKey, JSON.stringify([plan, ...all.filter(x => x.data.code !== code)]))
+    $('code').value = code; savedAs = code; dirty = false
+    render()
+    say('Saved as ' + code + ' in this browser. Rename it and save again to keep a second version.')
+  } catch { say('This browser won’t let Vela save. Download your report instead.') }
+}
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = '' } })
+window.addEventListener('pageshow', e => { if (e.persisted && selectedProfile().id !== activeProfile.id) location.reload() })
+
+const query = new URLSearchParams(location.search)
+if (query.has('case')) {
+  const saved = localRead(caseKey, []).find(c => c.data.code === query.get('case'))
+  loadPlan(saved || {}, !!saved)
+  if (!saved) say('That plan isn’t in this workspace. Check My plans.')
+} else if (query.has('new')) {
+  const school = query.get('school'), number = k => query.get(k) && Number.isFinite(+query.get(k)) ? +query.get(k) : null
+  loadPlan({ picks: schools.some(s => s.id === school) ? [school] : [], data: { track: query.get('track') === 'Business' ? 'Business' : 'University only', bring: number('bring'), terms: number('terms'), load: number('load') } })
+} else loadPlan({ data: exampleData, picks: originalPicks, mode: 'Example' })
